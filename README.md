@@ -39,7 +39,7 @@ scripts/     Iniciar/parar o MySQL local do projeto
    .\scripts\mysql-start.ps1
    # crie o banco e o usuário do .env (MYSQL_DATABASE / MYSQL_USER / MYSQL_PASSWORD)
    ```
-   O `.mysql/my.ini` define `datadir` em `.mysql/data` e `port=3307`. Se preferir outro MySQL 8, basta ajustar `DB_URL` no `.env`.
+   Antes, crie as pastas `.mysql/tmp` e copie `scripts/my.ini.example` para `.mysql/my.ini` (ajustando o caminho). Se preferir outro MySQL 8, basta ajustar `DB_URL` no `.env`.
 3. **Backend:**
    ```bash
    cd backend
