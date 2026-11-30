@@ -1,0 +1,149 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap');
+@import 'tailwindcss';
+
+@theme {
+  --font-sans: 'Inter', system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+
+  --color-industrial-dark: #12151a;
+  --color-industrial-surface: #1c2026;
+  --color-industrial-steel: #f3f4f6;
+  --color-industrial-line: #374151;
+  --color-accent: #ff5500;
+  --color-accent-hover: #e04b00;
+  --color-accent-active: #b33c00;
+  --color-sidebar: #12151a;
+  --color-sidebar-hover: #1c2026;
+  --color-navy: #ff5500;
+  --color-navy-dark: #e04b00;
+}
+
+:root {
+  color: #111827;
+  background: #f3f4f6;
+  font-family: 'Inter', system-ui, sans-serif;
+  font-synthesis: none;
+}
+
+* {
+  box-sizing: border-box;
+  scrollbar-width: thin;
+  scrollbar-color: #6b7280 #1c2026;
+}
+
+body {
+  margin: 0;
+  min-width: 320px;
+  background: #f3f4f6;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+button:disabled {
+  cursor: not-allowed;
+}
+
+::selection {
+  color: #ffffff;
+  background: #ff5500;
+}
+
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: #1c2026;
+}
+
+::-webkit-scrollbar-thumb {
+  border-radius: 2px;
+  background: #6b7280;
+}
+
+/* Angular component language: large radii from the previous SaaS skin are capped. */
+:where(.rounded-lg, .rounded-xl, .rounded-2xl) {
+  border-radius: 6px;
+}
+
+main {
+  background-color: #f3f4f6;
+  background-image:
+    linear-gradient(rgba(55, 65, 81, 0.035) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(55, 65, 81, 0.035) 1px, transparent 1px);
+  background-size: 32px 32px;
+}
+
+main h1 {
+  letter-spacing: -0.025em;
+  font-weight: 700;
+}
+
+main h1::before {
+  display: inline-block;
+  width: 4px;
+  height: 1em;
+  margin-right: 10px;
+  vertical-align: -0.08em;
+  background: #ff5500;
+  content: '';
+}
+
+main table thead tr {
+  background: #e5e7eb;
+}
+
+main table th {
+  color: #374151;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+}
+
+main table tbody tr {
+  background: rgba(255, 255, 255, 0.92);
+}
+
+main table tbody tr:hover {
+  background: #f9fafb;
+}
+
+main input:focus,
+main select:focus,
+main textarea:focus {
+  border-color: #ff5500;
+  box-shadow: 0 0 0 3px rgba(255, 85, 0, 0.14);
+}
+
+.industrial-grid {
+  background-color: #12151a;
+  background-image:
+    linear-gradient(rgba(255, 255, 255, 0.035) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.035) 1px, transparent 1px),
+    radial-gradient(circle at 50% 0%, rgba(255, 85, 0, 0.12), transparent 38%);
+  background-size: 40px 40px, 40px 40px, 100% 100%;
+}
+
+.industrial-panel {
+  position: relative;
+  border-top: 3px solid #ff5500;
+}
+
+.industrial-panel::after {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 44px;
+  height: 3px;
+  background: #374151;
+  content: '';
+}

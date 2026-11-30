@@ -1,0 +1,25 @@
+# Segredos
+.env
+.env.*
+!.env.example
+
+# Instância MySQL local do projeto
+.mysql/
+
+# Backend
+backend/target/
+*.log
+
+# Frontend / protótipo
+node_modules/
+dist/
+
+# IDE / SO
+.idea/
+.vscode/
+*.iml
+.DS_Store
+Thumbs.db
+
+# Artefatos locais
+dda-estoque-kit/

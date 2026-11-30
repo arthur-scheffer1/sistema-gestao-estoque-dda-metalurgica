@@ -1,0 +1,15 @@
+# Perfil de testes: H2 em memória em modo MySQL (sem depender do banco local).
+spring:
+  datasource:
+    url: jdbc:h2:mem:dda_estoque;MODE=MySQL;DATABASE_TO_LOWER=TRUE;DEFAULT_NULL_ORDERING=HIGH;DB_CLOSE_DELAY=-1
+    username: sa
+    password:
+    driver-class-name: org.h2.Driver
+
+app:
+  jwt:
+    secret: segredo-de-teste-com-pelo-menos-32-caracteres-123
+    expiracao-minutos: 60
+  seed:
+    admin-senha: admin12345
+    senha-padrao: senha12345
