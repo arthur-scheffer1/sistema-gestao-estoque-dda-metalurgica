@@ -115,6 +115,22 @@ public class UsuarioService {
         return DtoMapper.usuario(alvo);
     }
 
+    /** RN05: ativa/inativa o usuário. Não pode inativar a si mesmo nem o último administrador ativo. */
+    @Transactional
+    public UsuarioResponse alterarStatus(Long id, StatusUsuario status) {
+        Usuario alvo = encontrar(id);
+        if (status == StatusUsuario.INATIVO) {
+            if (Objects.equals(alvo.getId(), authService.usuarioAtual().getId())) {
+                throw ApiException.regra("Você não pode inativar o próprio usuário.");
+            }
+            if (alvo.isAdministradorAtivo()) {
+                garantirOutroAdministradorAtivo();
+            }
+        }
+        alvo.setStatus(status);
+        return DtoMapper.usuario(alvo);
+    }
+
     /** RN04/RN05: com movimentações → inativa; sem → exclui. Nunca a si mesmo nem o último admin. */
     @Transactional
     public ExclusaoResponse excluir(Long id) {

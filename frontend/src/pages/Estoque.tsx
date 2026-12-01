@@ -112,13 +112,23 @@ function StatusChip({
   );
 }
 
+function lerPrefs(chave: string): { fixados?: string[]; ordem?: string[] } {
+  try {
+    return JSON.parse(localStorage.getItem(chave) ?? '{}');
+  } catch {
+    return {};
+  }
+}
+
 const empty: Omit<Item, 'id'> = {
   codigo: '', nome: '', descricao: '', categoria: '', tipo: 'Material',
   fornecedorId: '', quantidade: 0, estoqueMinimo: 0,
 };
 
 export function Estoque() {
-  const { data, navigate, addItem, updateItem, deleteItem, showToast, mostrarErro, pode } = useApp();
+  const { data, nav, usuario, navigate, addItem, updateItem, deleteItem, showToast, mostrarErro, pode } = useApp();
+  // RN11: prioridade manual e itens fixados ficam só no navegador, salvos por usuário.
+  const chavePrefs = `dda.estoque.${usuario?.id ?? 'anonimo'}`;
   const podeEditar = pode('item:editar');
   const podeMover = pode('movimentacao:registrar');
   const [search, setSearch] = useState('');
@@ -131,10 +141,36 @@ export function Estoque() {
   const [form, setForm] = useState<Omit<Item, 'id'>>(empty);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [sort, setSort] = useState<SortState>(null);
-  const [pinnedIds, setPinnedIds] = useState<Set<string>>(() => new Set());
-  const [manualOrder, setManualOrder] = useState<string[]>(() => data.itens.map(item => item.id));
+  const [pinnedIds, setPinnedIds] = useState<Set<string>>(() => new Set(lerPrefs(chavePrefs).fixados ?? []));
+  const [manualOrder, setManualOrder] = useState<string[]>(() => {
+    const salva = lerPrefs(chavePrefs).ordem ?? [];
+    return [...salva, ...data.itens.map(item => item.id).filter(id => !salva.includes(id))];
+  });
   const [draggedId, setDraggedId] = useState<string | null>(null);
   const [dragOverId, setDragOverId] = useState<string | null>(null);
+
+  useEffect(() => {
+    localStorage.setItem(chavePrefs, JSON.stringify({ fixados: [...pinnedIds], ordem: manualOrder }));
+  }, [chavePrefs, pinnedIds, manualOrder]);
+
+  // URL /estoque/:id abre o modal de detalhes do item (link compartilhável, F5 mantém).
+  useEffect(() => {
+    if (nav.page !== 'item-detail' || !nav.selectedId) return;
+    const item = data.itens.find(i => i.id === nav.selectedId);
+    if (item) {
+      setSelected(item);
+      setModal('detail');
+    } else {
+      showToast('error', 'Item não encontrado.');
+      navigate('estoque');
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [nav]);
+
+  const fecharModal = () => {
+    setModal(null);
+    if (nav.page === 'item-detail') navigate('estoque');
+  };
 
   useEffect(() => {
     setManualOrder(current => {
@@ -229,7 +265,7 @@ export function Estoque() {
 
   const openNew = () => { setForm(empty); setErrors({}); setModal('new'); };
   const openEdit = (item: Item) => { setForm({ ...item }); setSelected(item); setErrors({}); setModal('edit'); };
-  const openDetail = (item: Item) => { setSelected(item); setModal('detail'); };
+  const openDetail = (item: Item) => navigate('item-detail', item.id);
   const openDelete = (item: Item) => { setSelected(item); setModal('delete'); };
 
   const validate = () => {
@@ -249,7 +285,7 @@ export function Estoque() {
     try {
       if (modal === 'new') { await addItem(form); showToast('success', 'Item cadastrado com sucesso!'); }
       else if (modal === 'edit' && selected) { await updateItem({ ...form, id: selected.id }); showToast('success', 'Item atualizado!'); }
-      setModal(null);
+      fecharModal();
     } catch (e) {
       mostrarErro(e, setErrors);
     }
@@ -261,7 +297,7 @@ export function Estoque() {
     } catch (e) {
       mostrarErro(e);
     }
-    setModal(null);
+    fecharModal();
   };
 
   const getFornNome = (id: string) => data.fornecedores.find(f => f.id === id)?.nome ?? '—';
@@ -295,7 +331,7 @@ export function Estoque() {
           onChange={e => setForm(f => ({ ...f, quantidade: Number(e.target.value) }))}
           className={`mt-1 w-full px-3 py-2 text-sm border border-gray-300 rounded focus:outline-none focus:ring-2 focus:ring-orange-200 ${modal === 'edit' ? 'bg-gray-100 text-gray-500 cursor-not-allowed' : 'bg-white'}`} />
         {modal === 'edit' && selected && (
-          <button type="button" onClick={() => { setModal(null); navigate('nova-movimentacao', selected.id, 'estoque'); }}
+          <button type="button" onClick={() => { fecharModal(); navigate('nova-movimentacao', selected.id, 'estoque'); }}
             className="text-xs text-accent hover:underline mt-1">Registrar movimentação</button>
         )}
         {errors.quantidade && <span className="text-xs text-red-500">{errors.quantidade}</span>}
@@ -474,9 +510,9 @@ export function Estoque() {
       {(modal === 'new' || modal === 'edit') && (
         <Modal
           title={modal === 'new' ? 'Novo Item' : 'Editar Item'}
-          onClose={() => setModal(null)}
+          onClose={() => fecharModal()}
           size="lg"
-          footer={<><Btn variant="ghost" onClick={() => setModal(null)}>Cancelar</Btn><Btn onClick={handleSave}>Salvar</Btn></>}
+          footer={<><Btn variant="ghost" onClick={() => fecharModal()}>Cancelar</Btn><Btn onClick={handleSave}>Salvar</Btn></>}
         >
           {ItemForm}
         </Modal>
@@ -484,12 +520,12 @@ export function Estoque() {
 
       {/* Detail Modal */}
       {modal === 'detail' && selected && (
-        <Modal title="Detalhes do Item" onClose={() => setModal(null)} size="md"
+        <Modal title="Detalhes do Item" onClose={() => fecharModal()} size="md"
           footer={
             <>
-              <Btn variant="ghost" onClick={() => setModal(null)}>Fechar</Btn>
+              <Btn variant="ghost" onClick={() => fecharModal()}>Fechar</Btn>
               {podeEditar && <Btn variant="secondary" onClick={() => openEdit(selected)}>Editar</Btn>}
-              {podeMover && <Btn onClick={() => { setModal(null); navigate('nova-movimentacao', selected.id, 'estoque'); }}>Nova Movimentação</Btn>}
+              {podeMover && <Btn onClick={() => { fecharModal(); navigate('nova-movimentacao', selected.id, 'estoque'); }}>Nova Movimentação</Btn>}
             </>
           }
         >
@@ -531,7 +567,7 @@ export function Estoque() {
           title="Excluir Item"
           message={`Tem certeza que deseja excluir o item "${selected.nome}"? Se ele tiver movimentações, será inativado para preservar o histórico.`}
           onConfirm={handleDelete}
-          onCancel={() => setModal(null)}
+          onCancel={() => fecharModal()}
           danger
         />
       )}

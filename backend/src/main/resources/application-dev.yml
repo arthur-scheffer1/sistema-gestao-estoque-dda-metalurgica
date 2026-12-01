@@ -1,4 +1,4 @@
-# Perfil de desenvolvimento: MySQL local + seed com os dados do protótipo.
+# Perfil de desenvolvimento: PostgreSQL local + seed com os dados do protótipo.
 logging:
   level:
     com.ddametalurgica: DEBUG

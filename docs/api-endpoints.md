@@ -1,6 +1,6 @@
 # Proposta de endpoints REST
 
-> Se existir `openapi.yaml` na raiz, **ele prevalece** sobre esta proposta. Aponte as diferenças antes de implementar.
+> A documentação oficial da API implementada está em [`openapi.yaml`](../openapi.yaml) (gerado a partir do código).
 
 - Prefixo: `/api`. JSON. Autenticação: `Authorization: Bearer <jwt>` (exceto login).
 - Listagens paginadas retornam `{ conteudo: [], pagina, tamanho, totalElementos, totalPaginas }`.
@@ -31,6 +31,7 @@ Legenda de perfis: **A** = Administrador, **O** = Operador, **V** = Visualizador
 | GET | `/api/itens/opcoes` | A O | lista leve `{id, codigo, nome, quantidade, estoqueMinimo}` de itens ativos, para o select da movimentação |
 | POST | `/api/itens` | A | cria; `quantidadeInicial` opcional gera ENTRADA "Saldo inicial" (RN01) |
 | PUT | `/api/itens/{id}` | A | edita (sem quantidade) |
+| PATCH | `/api/itens/{id}/estoque-minimo` | A | `{ estoqueMinimo }` — altera só o estoque mínimo |
 | DELETE | `/api/itens/{id}` | A | exclui ou inativa (RN04); resposta diz qual dos dois aconteceu |
 | GET | `/api/categorias` | A O V | lista fixa (RN10) |
 
@@ -67,6 +68,7 @@ Sem PUT/DELETE: histórico imutável (RN02).
 | GET | `/api/usuarios/opcoes` | A O V | lista leve `{id, nome}` para o filtro "usuário" do histórico |
 | POST | `/api/usuarios` | A | cria (senha obrigatória) |
 | PUT | `/api/usuarios/{id}` | A | edita (senha opcional) |
+| PATCH | `/api/usuarios/{id}/status` | A | `{ status }` — ativa/inativa (não a si mesmo nem o último admin) |
 | DELETE | `/api/usuarios/{id}` | A | exclui ou inativa (RN04/RN05) |
 
 ## Relatórios

@@ -25,6 +25,10 @@ public final class UsuarioDtos {
             @Size(max = 72, message = "Máximo de 72 caracteres") String senha) {
     }
 
+    /** PATCH: ativa ou inativa o usuário sem reenviar o cadastro inteiro. */
+    public record StatusRequest(@NotNull(message = "Status obrigatório") StatusUsuario status) {
+    }
+
     public record UsuarioResponse(Long id, String nome, String email, Perfil perfil, StatusUsuario status) {
     }
 }

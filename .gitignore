@@ -3,8 +3,9 @@
 .env.*
 !.env.example
 
-# Instância MySQL local do projeto
+# Bancos locais do projeto (dados, nunca vão para o git)
 .mysql/
+.pgdata/
 
 # Backend
 backend/target/

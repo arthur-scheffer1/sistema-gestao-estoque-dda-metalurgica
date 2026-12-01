@@ -137,7 +137,7 @@ export function Dashboard() {
           ) : (
             <div className="divide-y divide-gray-50">
               {alertas.slice(0, 5).map(item => (
-                <div key={item.id} className="flex items-center justify-between px-5 py-3 hover:bg-gray-50 transition-colors">
+                <div key={item.id} onClick={() => navigate('item-detail', item.id)} className="flex items-center justify-between px-5 py-3 hover:bg-gray-50 transition-colors cursor-pointer">
                   <div>
                     <p className="text-sm font-medium text-gray-800">{item.nome}</p>
                     <p className="text-xs text-gray-400 font-mono">{item.codigo}</p>

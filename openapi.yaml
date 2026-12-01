@@ -1,0 +1,1790 @@
+openapi: 3.1.0
+info:
+  title: DDA Metalúrgica — API de Gestão de Estoque
+  description: "API do Sistema de Gestão de Estoque da DDA Metalúrgica. Faça login\
+    \ em POST /api/auth/login e use o token no header Authorization: Bearer <token>.\
+    \ Erros seguem o formato { status, erro, mensagem, campos }."
+  version: 1.0.0
+servers:
+- url: http://localhost:8080
+  description: Generated server url
+security:
+- bearer: []
+paths:
+  /api/usuarios/{id}:
+    put:
+      tags:
+      - Usuários
+      summary: Atualiza usuário (senha opcional)
+      operationId: atualizar
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UsuarioRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/UsuarioResponse"
+        "400":
+          description: Dados inválidos (detalhes em 'campos')
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErroResponse"
+        "401":
+          description: "Token ausente, inválido ou expirado"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErroResponse"
+        "403":
+          description: Perfil sem permissão para esta ação
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErroResponse"
+        "404":
+          description: Recurso não encontrado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErroResponse"
+        "422":
+          description: "Regra de negócio violada (ex.: saldo insuficiente, último\
+            \ administrador)"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErroResponse"
+    delete:
+      tags:
+      - Usuários
+      summary: "Exclui o usuário ou, se tiver movimentações, inativa"
+      operationId: excluir
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ExclusaoResponse"
+        "400":
+          description: Dados inválidos (detalhes em 'campos')
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErroResponse"
+        "401":
+          description: "Token ausente, inválido ou expirado"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErroResponse"
+        "403":
+          description: Perfil sem permissão para esta ação
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErroResponse"
+        "404":
+          description: Recurso não encontrado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErroResponse"
+        "422":
+          description: "Regra de negócio violada (ex.: saldo insuficiente, último\
+            \ administrador)"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErroResponse"
+  /api/itens/{id}:
+    get:
+      tags:
+      - Itens
+      summary: "Detalhe de um item (situação, margem e déficit calculados)"
+      operationId: buscar
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ItemResponse"
+        "401":
+          description: "Token ausente, inválido ou expirado"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErroResponse"
+        "403":
+          description: Perfil sem permissão para esta ação
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErroResponse"
+        "404":
+          description: Recurso não encontrado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErroResponse"
+    put:
+      tags:
+      - Itens
+      summary: Atualiza dados do item (a quantidade não é alterada — RN01)
+      operationId: atualizar_1
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ItemRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ItemResponse"
+        "400":
+          description: Dados inválidos (detalhes em 'campos')
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErroResponse"
+        "401":
+          description: "Token ausente, inválido ou expirado"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErroResponse"
+        "403":
+          description: Perfil sem permissão para esta ação
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErroResponse"
+        "404":
+          description: Recurso não encontrado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErroResponse"
+    delete:
+      tags:
+      - Itens
+      summary: "Exclui o item ou, se tiver movimentações, inativa (RN04)"
+      operationId: excluir_1
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ExclusaoResponse"
+        "400":
+          description: Dados inválidos (detalhes em 'campos')
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErroResponse"
+        "401":
+          description: "Token ausente, inválido ou expirado"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErroResponse"
+        "403":
+          description: Perfil sem permissão para esta ação
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErroResponse"
+        "404":
+          description: Recurso não encontrado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErroResponse"
+  /api/fornecedores/{id}:
+    get:
+      tags:
+      - Fornecedores
+      summary: Detalhe de um fornecedor
+      operationId: buscar_1
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/FornecedorResponse"
+        "401":
+          description: "Token ausente, inválido ou expirado"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErroResponse"
+        "403":
+          description: Perfil sem permissão para esta ação
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErroResponse"
+        "404":
+          description: Recurso não encontrado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErroResponse"
+    put:
+      tags:
+      - Fornecedores
+      summary: Atualiza fornecedor
+      operationId: atualizar_2
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FornecedorRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/FornecedorResponse"
+        "400":
+          description: Dados inválidos (detalhes em 'campos')
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErroResponse"
+        "401":
+          description: "Token ausente, inválido ou expirado"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErroResponse"
+        "403":
+          description: Perfil sem permissão para esta ação
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErroResponse"
+        "404":
+          description: Recurso não encontrado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErroResponse"
+    delete:
+      tags:
+      - Fornecedores
+      summary: Exclui fornecedor; 409 se houver itens vinculados (RN04)
+      operationId: excluir_2
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ExclusaoResponse"
+        "400":
+          description: Dados inválidos (detalhes em 'campos')
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErroResponse"
+        "401":
+          description: "Token ausente, inválido ou expirado"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErroResponse"
+        "403":
+          description: Perfil sem permissão para esta ação
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErroResponse"
+        "404":
+          description: Recurso não encontrado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErroResponse"
+        "409":
+          description: Fornecedor possui itens vinculados
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErroResponse"
+  /api/usuarios:
+    get:
+      tags:
+      - Usuários
+      summary: Lista usuários com busca e paginação
+      operationId: listar
+      parameters:
+      - name: busca
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: pageable
+        in: query
+        required: true
+        schema:
+          $ref: "#/components/schemas/Pageable"
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/PaginaResponseUsuarioResponse"
+        "401":
+          description: "Token ausente, inválido ou expirado"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErroResponse"
+        "403":
+          description: Perfil sem permissão para esta ação
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErroResponse"
+    post:
+      tags:
+      - Usuários
+      summary: "Cadastra usuário (senha obrigatória, mín. 8 caracteres)"
+      operationId: criar
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UsuarioRequest"
+        required: true
+      responses:
+        "201":
+          description: Created
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/UsuarioResponse"
+        "400":
+          description: Dados inválidos (detalhes em 'campos')
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErroResponse"
+        "401":
+          description: "Token ausente, inválido ou expirado"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErroResponse"
+        "403":
+          description: Perfil sem permissão para esta ação
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErroResponse"
+        "422":
+          description: "Regra de negócio violada (ex.: saldo insuficiente, último\
+            \ administrador)"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErroResponse"
+  /api/movimentacoes:
+    get:
+      tags:
+      - Movimentações
+      summary: "Histórico de movimentações com filtros (busca, tipo, item, usuário,\
+        \ período) e paginação"
+      operationId: listar_1
+      parameters:
+      - name: busca
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: tipo
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - Entrada
+          - Saída
+      - name: itemId
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+      - name: usuarioId
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+      - name: dataInicio
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date
+      - name: dataFim
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date
+      - name: pageable
+        in: query
+        required: true
+        schema:
+          $ref: "#/components/schemas/Pageable"
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/PaginaResponseMovimentacaoResponse"
+        "401":
+          description: "Token ausente, inválido ou expirado"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErroResponse"
+        "403":
+          description: Perfil sem permissão para esta ação
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErroResponse"
+    post:
+      tags:
+      - Movimentações
+      summary: Registra ENTRADA ou SAÍDA e atualiza o saldo; 422 se saldo insuficiente
+      operationId: registrar
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MovimentacaoRequest"
+        required: true
+      responses:
+        "201":
+          description: Created
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/MovimentacaoResponse"
+        "400":
+          description: Dados inválidos (detalhes em 'campos')
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErroResponse"
+        "401":
+          description: "Token ausente, inválido ou expirado"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErroResponse"
+        "403":
+          description: Perfil sem permissão para esta ação
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErroResponse"
+        "422":
+          description: "Regra de negócio violada (ex.: saldo insuficiente, último\
+            \ administrador)"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErroResponse"
+  /api/itens:
+    get:
+      tags:
+      - Itens
+      summary: "Lista itens ativos com busca, filtros (categoria, fornecedor, situaç\
+        ão) e paginação"
+      operationId: listar_2
+      parameters:
+      - name: busca
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: categoria
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - Chapa
+          - Tubulação
+          - Soldagem
+          - Abrasivos
+          - Fixação
+          - Perfil
+          - Lubrificação
+          - Outros
+      - name: fornecedorId
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+      - name: situacao
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - Normal
+          - Baixo
+          - Crítico
+      - name: pageable
+        in: query
+        required: true
+        schema:
+          $ref: "#/components/schemas/Pageable"
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/PaginaResponseItemResponse"
+        "401":
+          description: "Token ausente, inválido ou expirado"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErroResponse"
+        "403":
+          description: Perfil sem permissão para esta ação
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErroResponse"
+    post:
+      tags:
+      - Itens
+      summary: Cadastra item; quantidadeInicial > 0 gera ENTRADA 'Saldo inicial'
+      operationId: criar_1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ItemRequest"
+        required: true
+      responses:
+        "201":
+          description: Created
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ItemResponse"
+        "400":
+          description: Dados inválidos (detalhes em 'campos')
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErroResponse"
+        "401":
+          description: "Token ausente, inválido ou expirado"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErroResponse"
+        "403":
+          description: Perfil sem permissão para esta ação
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErroResponse"
+  /api/fornecedores:
+    get:
+      tags:
+      - Fornecedores
+      summary: "Lista fornecedores com busca (nome, CNPJ, cidade, contato) e paginaç\
+        ão"
+      operationId: listar_3
+      parameters:
+      - name: busca
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: pageable
+        in: query
+        required: true
+        schema:
+          $ref: "#/components/schemas/Pageable"
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/PaginaResponseFornecedorResponse"
+        "401":
+          description: "Token ausente, inválido ou expirado"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErroResponse"
+        "403":
+          description: Perfil sem permissão para esta ação
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErroResponse"
+    post:
+      tags:
+      - Fornecedores
+      summary: "Cadastra fornecedor (CNPJ único, 14 dígitos)"
+      operationId: criar_2
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FornecedorRequest"
+        required: true
+      responses:
+        "201":
+          description: Created
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/FornecedorResponse"
+        "400":
+          description: Dados inválidos (detalhes em 'campos')
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErroResponse"
+        "401":
+          description: "Token ausente, inválido ou expirado"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErroResponse"
+        "403":
+          description: Perfil sem permissão para esta ação
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErroResponse"
+  /api/auth/login:
+    post:
+      tags:
+      - Autenticação
+      summary: Autentica com e-mail e senha e devolve o token JWT (público)
+      operationId: login
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LoginRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/LoginResponse"
+        "400":
+          description: Dados inválidos (detalhes em 'campos')
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErroResponse"
+        "401":
+          description: Usuário ou senha inválidos
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErroResponse"
+      security: []
+  /api/usuarios/{id}/status:
+    patch:
+      tags:
+      - Usuários
+      summary: Ativa ou inativa o usuário
+      operationId: alterarStatus
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/StatusRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/UsuarioResponse"
+        "400":
+          description: Dados inválidos (detalhes em 'campos')
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErroResponse"
+        "401":
+          description: "Token ausente, inválido ou expirado"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErroResponse"
+        "403":
+          description: Perfil sem permissão para esta ação
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErroResponse"
+        "404":
+          description: Recurso não encontrado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErroResponse"
+        "422":
+          description: "Regra de negócio violada (ex.: saldo insuficiente, último\
+            \ administrador)"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErroResponse"
+  /api/itens/{id}/estoque-minimo:
+    patch:
+      tags:
+      - Itens
+      summary: Altera apenas o estoque mínimo do item
+      operationId: alterarEstoqueMinimo
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EstoqueMinimoRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ItemResponse"
+        "400":
+          description: Dados inválidos (detalhes em 'campos')
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErroResponse"
+        "401":
+          description: "Token ausente, inválido ou expirado"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErroResponse"
+        "403":
+          description: Perfil sem permissão para esta ação
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErroResponse"
+        "404":
+          description: Recurso não encontrado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErroResponse"
+  /api/usuarios/opcoes:
+    get:
+      tags:
+      - Usuários
+      summary: Lista leve de usuários para o filtro do histórico
+      operationId: opcoes
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/OpcaoResponse"
+        "401":
+          description: "Token ausente, inválido ou expirado"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErroResponse"
+        "403":
+          description: Perfil sem permissão para esta ação
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErroResponse"
+  /api/relatorios/movimentacoes:
+    get:
+      tags:
+      - "Dashboard, Alertas e Relatórios"
+      summary: "Relatório de movimentações (entradas, saídas ou todas) por período"
+      operationId: movimentacoes
+      parameters:
+      - name: tipo
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - Entrada
+          - Saída
+      - name: dataInicio
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date
+      - name: dataFim
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/RelatorioResponseMovimentacaoResponse"
+        "401":
+          description: "Token ausente, inválido ou expirado"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErroResponse"
+        "403":
+          description: Perfil sem permissão para esta ação
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErroResponse"
+  /api/relatorios/estoque:
+    get:
+      tags:
+      - "Dashboard, Alertas e Relatórios"
+      summary: Relatório de estoque atual
+      operationId: estoque
+      parameters:
+      - name: categoria
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - Chapa
+          - Tubulação
+          - Soldagem
+          - Abrasivos
+          - Fixação
+          - Perfil
+          - Lubrificação
+          - Outros
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/RelatorioResponseItemResponse"
+        "401":
+          description: "Token ausente, inválido ou expirado"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErroResponse"
+        "403":
+          description: Perfil sem permissão para esta ação
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErroResponse"
+  /api/relatorios/abaixo-minimo:
+    get:
+      tags:
+      - "Dashboard, Alertas e Relatórios"
+      summary: Relatório de itens abaixo do mínimo
+      operationId: abaixoMinimo
+      parameters:
+      - name: categoria
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - Chapa
+          - Tubulação
+          - Soldagem
+          - Abrasivos
+          - Fixação
+          - Perfil
+          - Lubrificação
+          - Outros
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/RelatorioResponseItemResponse"
+        "401":
+          description: "Token ausente, inválido ou expirado"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErroResponse"
+        "403":
+          description: Perfil sem permissão para esta ação
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErroResponse"
+  /api/itens/opcoes:
+    get:
+      tags:
+      - Itens
+      summary: Lista leve de itens ativos para o select de movimentação
+      operationId: opcoes_1
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ItemOpcao"
+        "401":
+          description: "Token ausente, inválido ou expirado"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErroResponse"
+        "403":
+          description: Perfil sem permissão para esta ação
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErroResponse"
+  /api/fornecedores/opcoes:
+    get:
+      tags:
+      - Fornecedores
+      summary: Lista leve de fornecedores para selects
+      operationId: opcoes_2
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/OpcaoResponse"
+        "401":
+          description: "Token ausente, inválido ou expirado"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErroResponse"
+        "403":
+          description: Perfil sem permissão para esta ação
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErroResponse"
+  /api/dashboard:
+    get:
+      tags:
+      - "Dashboard, Alertas e Relatórios"
+      summary: Indicadores do painel inicial (RN09)
+      operationId: dashboard
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/DashboardResponse"
+        "401":
+          description: "Token ausente, inválido ou expirado"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErroResponse"
+        "403":
+          description: Perfil sem permissão para esta ação
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErroResponse"
+  /api/categorias:
+    get:
+      tags:
+      - Itens
+      summary: Lista as categorias fixas
+      operationId: categorias
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  type: string
+        "401":
+          description: "Token ausente, inválido ou expirado"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErroResponse"
+        "403":
+          description: Perfil sem permissão para esta ação
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErroResponse"
+  /api/auth/me:
+    get:
+      tags:
+      - Autenticação
+      summary: Dados do usuário autenticado
+      operationId: me
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/UsuarioResponse"
+        "401":
+          description: "Token ausente, inválido ou expirado"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErroResponse"
+        "403":
+          description: Perfil sem permissão para esta ação
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErroResponse"
+  /api/alertas:
+    get:
+      tags:
+      - "Dashboard, Alertas e Relatórios"
+      summary: Itens em alerta (quantidade ≤ mínimo) e resumo
+      operationId: alertas
+      parameters:
+      - name: categoria
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - Chapa
+          - Tubulação
+          - Soldagem
+          - Abrasivos
+          - Fixação
+          - Perfil
+          - Lubrificação
+          - Outros
+      - name: fornecedorId
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/AlertasResponse"
+        "401":
+          description: "Token ausente, inválido ou expirado"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErroResponse"
+        "403":
+          description: Perfil sem permissão para esta ação
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErroResponse"
+components:
+  schemas:
+    UsuarioRequest:
+      type: object
+      properties:
+        nome:
+          type: string
+          maxLength: 120
+          minLength: 0
+        email:
+          type: string
+          format: email
+          maxLength: 150
+          minLength: 0
+        perfil:
+          type: string
+          enum:
+          - Administrador
+          - Operador
+          - Visualizador
+        status:
+          type: string
+          enum:
+          - Ativo
+          - Inativo
+        senha:
+          type: string
+          maxLength: 72
+          minLength: 0
+      required:
+      - email
+      - nome
+      - perfil
+    UsuarioResponse:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        nome:
+          type: string
+        email:
+          type: string
+        perfil:
+          type: string
+          enum:
+          - Administrador
+          - Operador
+          - Visualizador
+        status:
+          type: string
+          enum:
+          - Ativo
+          - Inativo
+    ItemRequest:
+      type: object
+      properties:
+        codigo:
+          type: string
+          maxLength: 40
+          minLength: 0
+        nome:
+          type: string
+          maxLength: 150
+          minLength: 0
+        descricao:
+          type: string
+          maxLength: 500
+          minLength: 0
+        categoria:
+          type: string
+          enum:
+          - Chapa
+          - Tubulação
+          - Soldagem
+          - Abrasivos
+          - Fixação
+          - Perfil
+          - Lubrificação
+          - Outros
+        tipo:
+          type: string
+          enum:
+          - Material
+          - Produto
+          - Insumo
+        fornecedorId:
+          type: integer
+          format: int64
+        estoqueMinimo:
+          type: integer
+          format: int32
+        quantidadeInicial:
+          type: integer
+          format: int32
+      required:
+      - categoria
+      - codigo
+      - estoqueMinimo
+      - fornecedorId
+      - nome
+      - tipo
+    ItemResponse:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        codigo:
+          type: string
+        nome:
+          type: string
+        descricao:
+          type: string
+        categoria:
+          type: string
+          enum:
+          - Chapa
+          - Tubulação
+          - Soldagem
+          - Abrasivos
+          - Fixação
+          - Perfil
+          - Lubrificação
+          - Outros
+        tipo:
+          type: string
+          enum:
+          - Material
+          - Produto
+          - Insumo
+        fornecedorId:
+          type: integer
+          format: int64
+        fornecedorNome:
+          type: string
+        quantidade:
+          type: integer
+          format: int32
+        estoqueMinimo:
+          type: integer
+          format: int32
+        situacao:
+          type: string
+          enum:
+          - Normal
+          - Baixo
+          - Crítico
+        margem:
+          type: integer
+          format: int32
+        deficit:
+          type: integer
+          format: int32
+        ativo:
+          type: boolean
+    FornecedorRequest:
+      type: object
+      properties:
+        nome:
+          type: string
+          maxLength: 150
+          minLength: 0
+        cnpj:
+          type: string
+          maxLength: 20
+          minLength: 0
+        contato:
+          type: string
+          maxLength: 100
+          minLength: 0
+        email:
+          type: string
+          format: email
+          maxLength: 150
+          minLength: 0
+        telefone:
+          type: string
+          maxLength: 20
+          minLength: 0
+        cidade:
+          type: string
+          maxLength: 100
+          minLength: 0
+        uf:
+          type: string
+          pattern: "^$|^[A-Za-z]{2}$"
+      required:
+      - cnpj
+      - nome
+    FornecedorResponse:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        nome:
+          type: string
+        cnpj:
+          type: string
+        contato:
+          type: string
+        email:
+          type: string
+        telefone:
+          type: string
+        cidade:
+          type: string
+        uf:
+          type: string
+        totalItens:
+          type: integer
+          format: int64
+    MovimentacaoRequest:
+      type: object
+      properties:
+        itemId:
+          type: integer
+          format: int64
+        tipo:
+          type: string
+          enum:
+          - Entrada
+          - Saída
+        quantidade:
+          type: integer
+          format: int32
+        dataHora:
+          type: string
+          format: date-time
+        observacao:
+          type: string
+          maxLength: 255
+          minLength: 0
+      required:
+      - itemId
+      - quantidade
+      - tipo
+    MovimentacaoResponse:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        itemId:
+          type: integer
+          format: int64
+        itemCodigo:
+          type: string
+        itemNome:
+          type: string
+        tipo:
+          type: string
+          enum:
+          - Entrada
+          - Saída
+        quantidade:
+          type: integer
+          format: int32
+        dataHora:
+          type: string
+          format: date-time
+        usuarioId:
+          type: integer
+          format: int64
+        usuarioNome:
+          type: string
+        saldoAntes:
+          type: integer
+          format: int32
+        saldoDepois:
+          type: integer
+          format: int32
+        observacao:
+          type: string
+    LoginRequest:
+      type: object
+      properties:
+        email:
+          type: string
+          minLength: 1
+        senha:
+          type: string
+          minLength: 1
+      required:
+      - email
+      - senha
+    LoginResponse:
+      type: object
+      properties:
+        token:
+          type: string
+        expiraEm:
+          type: string
+          format: date-time
+        usuario:
+          $ref: "#/components/schemas/UsuarioResponse"
+    StatusRequest:
+      type: object
+      properties:
+        status:
+          type: string
+          enum:
+          - Ativo
+          - Inativo
+      required:
+      - status
+    EstoqueMinimoRequest:
+      type: object
+      properties:
+        estoqueMinimo:
+          type: integer
+          format: int32
+      required:
+      - estoqueMinimo
+    Pageable:
+      type: object
+      properties:
+        page:
+          type: integer
+          format: int32
+          minimum: 0
+        size:
+          type: integer
+          format: int32
+          minimum: 1
+        sort:
+          type: array
+          items:
+            type: string
+    PaginaResponseUsuarioResponse:
+      type: object
+      properties:
+        conteudo:
+          type: array
+          items:
+            $ref: "#/components/schemas/UsuarioResponse"
+        pagina:
+          type: integer
+          format: int32
+        tamanho:
+          type: integer
+          format: int32
+        totalElementos:
+          type: integer
+          format: int64
+        totalPaginas:
+          type: integer
+          format: int32
+    OpcaoResponse:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        nome:
+          type: string
+    RelatorioResponseMovimentacaoResponse:
+      type: object
+      properties:
+        resumo:
+          type: array
+          items:
+            $ref: "#/components/schemas/ResumoItem"
+        linhas:
+          type: array
+          items:
+            $ref: "#/components/schemas/MovimentacaoResponse"
+    ResumoItem:
+      type: object
+      properties:
+        rotulo:
+          type: string
+        valor:
+          type: integer
+          format: int64
+    RelatorioResponseItemResponse:
+      type: object
+      properties:
+        resumo:
+          type: array
+          items:
+            $ref: "#/components/schemas/ResumoItem"
+        linhas:
+          type: array
+          items:
+            $ref: "#/components/schemas/ItemResponse"
+    PaginaResponseMovimentacaoResponse:
+      type: object
+      properties:
+        conteudo:
+          type: array
+          items:
+            $ref: "#/components/schemas/MovimentacaoResponse"
+        pagina:
+          type: integer
+          format: int32
+        tamanho:
+          type: integer
+          format: int32
+        totalElementos:
+          type: integer
+          format: int64
+        totalPaginas:
+          type: integer
+          format: int32
+    PaginaResponseItemResponse:
+      type: object
+      properties:
+        conteudo:
+          type: array
+          items:
+            $ref: "#/components/schemas/ItemResponse"
+        pagina:
+          type: integer
+          format: int32
+        tamanho:
+          type: integer
+          format: int32
+        totalElementos:
+          type: integer
+          format: int64
+        totalPaginas:
+          type: integer
+          format: int32
+    ItemOpcao:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        codigo:
+          type: string
+        nome:
+          type: string
+        quantidade:
+          type: integer
+          format: int32
+        estoqueMinimo:
+          type: integer
+          format: int32
+    PaginaResponseFornecedorResponse:
+      type: object
+      properties:
+        conteudo:
+          type: array
+          items:
+            $ref: "#/components/schemas/FornecedorResponse"
+        pagina:
+          type: integer
+          format: int32
+        tamanho:
+          type: integer
+          format: int32
+        totalElementos:
+          type: integer
+          format: int64
+        totalPaginas:
+          type: integer
+          format: int32
+    DashboardResponse:
+      type: object
+      properties:
+        totalItens:
+          type: integer
+          format: int64
+        itensDisponiveis:
+          type: integer
+          format: int64
+        alertas:
+          type: integer
+          format: int64
+        entradas7Dias:
+          type: integer
+          format: int64
+        saidas7Dias:
+          type: integer
+          format: int64
+        serie7Dias:
+          type: array
+          items:
+            $ref: "#/components/schemas/SerieDia"
+        distribuicao:
+          type: array
+          items:
+            $ref: "#/components/schemas/DistribuicaoSituacao"
+        alertasMaisGraves:
+          type: array
+          items:
+            $ref: "#/components/schemas/ItemResponse"
+        movimentacoesRecentes:
+          type: array
+          items:
+            $ref: "#/components/schemas/MovimentacaoResponse"
+    DistribuicaoSituacao:
+      type: object
+      properties:
+        situacao:
+          type: string
+          enum:
+          - Normal
+          - Baixo
+          - Crítico
+        quantidade:
+          type: integer
+          format: int64
+        percentual:
+          type: integer
+          format: int32
+    SerieDia:
+      type: object
+      properties:
+        data:
+          type: string
+          format: date
+        rotulo:
+          type: string
+        entradas:
+          type: integer
+          format: int32
+        saidas:
+          type: integer
+          format: int32
+    AlertasResponse:
+      type: object
+      properties:
+        resumo:
+          $ref: "#/components/schemas/ResumoAlertas"
+        itens:
+          type: array
+          items:
+            $ref: "#/components/schemas/ItemResponse"
+    ResumoAlertas:
+      type: object
+      properties:
+        criticos:
+          type: integer
+          format: int64
+        emAtencao:
+          type: integer
+          format: int64
+        total:
+          type: integer
+          format: int64
+    ExclusaoResponse:
+      type: object
+      properties:
+        acao:
+          type: string
+        mensagem:
+          type: string
+    ErroResponse:
+      properties:
+        status:
+          type: integer
+          format: int32
+        erro:
+          type: string
+        mensagem:
+          type: string
+        campos:
+          type: object
+          additionalProperties:
+            type: string
+  securitySchemes:
+    bearer:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT

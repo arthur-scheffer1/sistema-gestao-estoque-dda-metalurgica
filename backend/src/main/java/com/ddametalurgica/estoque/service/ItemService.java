@@ -114,6 +114,16 @@ public class ItemService {
         return DtoMapper.item(item);
     }
 
+    /** Altera apenas o estoque mínimo; a situação/alerta é recalculada automaticamente (RN03). */
+    @Transactional
+    public ItemResponse alterarEstoqueMinimo(Long id, int estoqueMinimo) {
+        Item item = itemRepository.findComFornecedorById(id)
+                .filter(Item::isAtivo)
+                .orElseThrow(() -> ApiException.naoEncontrado("Item não encontrado."));
+        item.setEstoqueMinimo(estoqueMinimo);
+        return DtoMapper.item(item);
+    }
+
     /** RN04: sem movimentações → exclui; com movimentações → inativa (preserva o histórico). */
     @Transactional
     public ExclusaoResponse excluir(Long id) {

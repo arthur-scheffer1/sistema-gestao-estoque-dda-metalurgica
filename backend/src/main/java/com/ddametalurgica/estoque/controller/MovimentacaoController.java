@@ -6,6 +6,7 @@ import com.ddametalurgica.estoque.dto.ComumDtos.PaginaResponse;
 import com.ddametalurgica.estoque.dto.MovimentacaoDtos.MovimentacaoRequest;
 import com.ddametalurgica.estoque.dto.MovimentacaoDtos.MovimentacaoResponse;
 import com.ddametalurgica.estoque.service.MovimentacaoService;
+import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import org.springframework.data.domain.Pageable;
@@ -37,6 +38,7 @@ public class MovimentacaoController {
         this.movimentacaoService = movimentacaoService;
     }
 
+    @Operation(summary = "Histórico de movimentações com filtros (busca, tipo, item, usuário, período) e paginação")
     @GetMapping
     @PreAuthorize(Papeis.TODOS)
     public PaginaResponse<MovimentacaoResponse> listar(
@@ -52,6 +54,7 @@ public class MovimentacaoController {
         return movimentacaoService.listar(busca, tipo, itemId, usuarioId, dataInicio, dataFim, pageable);
     }
 
+    @Operation(summary = "Registra ENTRADA ou SAÍDA e atualiza o saldo; 422 se saldo insuficiente")
     @PostMapping
     @PreAuthorize(Papeis.ADMIN_OPERADOR)
     @ResponseStatus(HttpStatus.CREATED)

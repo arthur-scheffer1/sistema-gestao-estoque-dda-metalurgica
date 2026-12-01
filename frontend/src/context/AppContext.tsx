@@ -112,9 +112,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const nav = useMemo<NavState>(() => {
     const params = new URLSearchParams(location.search);
+    const detalhe = location.pathname.match(/^\/estoque\/(\d+)\/?$/);
     return {
-      page: pageFromPath(location.pathname),
-      selectedId: params.get('itemId') ?? undefined,
+      page: detalhe ? 'item-detail' : pageFromPath(location.pathname),
+      selectedId: detalhe ? detalhe[1] : params.get('itemId') ?? undefined,
       parentPage: (location.state as { parentPage?: Page } | null)?.parentPage,
     };
     // location.key garante um novo nav a cada navegação, mesmo para a mesma URL.
@@ -122,7 +123,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const navigate = useCallback((page: Page, selectedId?: string, parentPage?: Page) => {
     const base = PATHS[page] ?? '/';
-    const url = selectedId ? `${base}?itemId=${selectedId}` : base;
+    const url = page === 'item-detail' && selectedId
+      ? `/estoque/${selectedId}`
+      : selectedId ? `${base}?itemId=${selectedId}` : base;
     routerNavigate(url, { state: parentPage ? { parentPage } : undefined });
   }, [routerNavigate]);
 

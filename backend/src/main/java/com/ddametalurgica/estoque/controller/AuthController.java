@@ -7,6 +7,7 @@ import com.ddametalurgica.estoque.dto.UsuarioDtos.UsuarioResponse;
 import com.ddametalurgica.estoque.service.AuthService;
 import com.ddametalurgica.estoque.service.UsuarioService;
 import io.swagger.v3.oas.annotations.security.SecurityRequirements;
+import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -29,12 +30,14 @@ public class AuthController {
         this.usuarioService = usuarioService;
     }
 
+    @Operation(summary = "Autentica com e-mail e senha e devolve o token JWT (público)")
     @PostMapping("/login")
     @SecurityRequirements
     public LoginResponse login(@Valid @RequestBody LoginRequest req) {
         return authService.login(req);
     }
 
+    @Operation(summary = "Dados do usuário autenticado")
     @GetMapping("/me")
     @PreAuthorize(Papeis.TODOS)
     public UsuarioResponse me() {

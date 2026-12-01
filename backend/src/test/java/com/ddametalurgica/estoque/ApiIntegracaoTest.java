@@ -22,6 +22,7 @@ import java.util.Map;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -243,6 +244,53 @@ class ApiIntegracaoTest {
         mvc.perform(delete("/api/usuarios/" + admin.getId()).header("Authorization", "Bearer " + token(ADMIN, SENHA_ADMIN)))
                 .andExpect(status().isUnprocessableEntity())
                 .andExpect(jsonPath("$.mensagem").value("Você não pode excluir o próprio usuário."));
+    }
+
+    // ─── PATCH ───────────────────────────────────────────────────
+
+    @Test
+    @DisplayName("PATCH estoque mínimo atualiza o limite e recalcula a situação")
+    void patchEstoqueMinimo() throws Exception {
+        Item item = itemPorCodigo("ACO-304-2MM"); // 48 / mín 20 → Normal
+        mvc.perform(patch("/api/itens/" + item.getId() + "/estoque-minimo")
+                        .header("Authorization", "Bearer " + token(ADMIN, SENHA_ADMIN))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"estoqueMinimo\": 50}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.estoqueMinimo").value(50))
+                .andExpect(jsonPath("$.quantidade").value(48))
+                .andExpect(jsonPath("$.situacao").value("Crítico"));
+    }
+
+    @Test
+    @DisplayName("PATCH estoque mínimo inválido → 400; Operador → 403")
+    void patchEstoqueMinimoInvalidoOuSemPermissao() throws Exception {
+        Item item = itemPorCodigo("ACO-304-2MM");
+        mvc.perform(patch("/api/itens/" + item.getId() + "/estoque-minimo")
+                        .header("Authorization", "Bearer " + token(ADMIN, SENHA_ADMIN))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"estoqueMinimo\": -1}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.campos.estoqueMinimo").exists());
+        mvc.perform(patch("/api/itens/" + item.getId() + "/estoque-minimo")
+                        .header("Authorization", "Bearer " + token(OPERADOR, SENHA_PADRAO))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"estoqueMinimo\": 5}"))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    @DisplayName("PATCH status inativa usuário; admin não pode inativar a si mesmo")
+    void patchStatusUsuario() throws Exception {
+        String token = token(ADMIN, SENHA_ADMIN);
+        Usuario pedro = usuarioRepository.findByEmailIgnoreCase(VISUALIZADOR).orElseThrow();
+        mvc.perform(patch("/api/usuarios/" + pedro.getId() + "/status").header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"status\": \"Inativo\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("Inativo"));
+
+        Usuario admin = usuarioRepository.findByEmailIgnoreCase(ADMIN).orElseThrow();
+        mvc.perform(patch("/api/usuarios/" + admin.getId() + "/status").header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"status\": \"Inativo\"}"))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.mensagem").value("Você não pode inativar o próprio usuário."));
     }
 
     // ─── Consistência dos números (RN03) ─────────────────────────

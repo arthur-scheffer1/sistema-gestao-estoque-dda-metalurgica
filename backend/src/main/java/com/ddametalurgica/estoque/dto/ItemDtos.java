@@ -34,6 +34,11 @@ public final class ItemDtos {
                                int estoqueMinimo, Situacao situacao, int margem, int deficit, boolean ativo) {
     }
 
+    /** PATCH: ajusta só o estoque mínimo do item (RF04). */
+    public record EstoqueMinimoRequest(
+            @NotNull(message = "Estoque mínimo obrigatório") @PositiveOrZero(message = "Estoque mínimo inválido") Integer estoqueMinimo) {
+    }
+
     /** Lista leve para o select da nova movimentação. */
     public record ItemOpcao(Long id, String codigo, String nome, int quantidade, int estoqueMinimo) {
     }

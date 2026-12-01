@@ -7,6 +7,7 @@ import com.ddametalurgica.estoque.dto.ComumDtos.PaginaResponse;
 import com.ddametalurgica.estoque.dto.FornecedorDtos.FornecedorRequest;
 import com.ddametalurgica.estoque.dto.FornecedorDtos.FornecedorResponse;
 import com.ddametalurgica.estoque.service.FornecedorService;
+import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import org.springframework.data.domain.Pageable;
@@ -37,6 +38,7 @@ public class FornecedorController {
         this.fornecedorService = fornecedorService;
     }
 
+    @Operation(summary = "Lista fornecedores com busca (nome, CNPJ, cidade, contato) e paginação")
     @GetMapping
     @PreAuthorize(Papeis.TODOS)
     public PaginaResponse<FornecedorResponse> listar(@RequestParam(required = false) String busca,
@@ -44,18 +46,21 @@ public class FornecedorController {
         return fornecedorService.listar(busca, pageable);
     }
 
+    @Operation(summary = "Lista leve de fornecedores para selects")
     @GetMapping("/opcoes")
     @PreAuthorize(Papeis.TODOS)
     public List<OpcaoResponse> opcoes() {
         return fornecedorService.opcoes();
     }
 
+    @Operation(summary = "Detalhe de um fornecedor")
     @GetMapping("/{id}")
     @PreAuthorize(Papeis.TODOS)
     public FornecedorResponse buscar(@PathVariable Long id) {
         return fornecedorService.buscar(id);
     }
 
+    @Operation(summary = "Cadastra fornecedor (CNPJ único, 14 dígitos)")
     @PostMapping
     @PreAuthorize(Papeis.ADMIN)
     @ResponseStatus(HttpStatus.CREATED)
@@ -63,12 +68,14 @@ public class FornecedorController {
         return fornecedorService.criar(req);
     }
 
+    @Operation(summary = "Atualiza fornecedor")
     @PutMapping("/{id}")
     @PreAuthorize(Papeis.ADMIN)
     public FornecedorResponse atualizar(@PathVariable Long id, @Valid @RequestBody FornecedorRequest req) {
         return fornecedorService.atualizar(id, req);
     }
 
+    @Operation(summary = "Exclui fornecedor; 409 se houver itens vinculados (RN04)")
     @DeleteMapping("/{id}")
     @PreAuthorize(Papeis.ADMIN)
     public ExclusaoResponse excluir(@PathVariable Long id) {
