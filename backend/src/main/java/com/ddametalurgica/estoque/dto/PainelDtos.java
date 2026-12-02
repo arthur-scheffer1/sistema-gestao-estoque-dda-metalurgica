@@ -26,7 +26,7 @@ public final class PainelDtos {
                                     List<MovimentacaoDtos.MovimentacaoResponse> movimentacoesRecentes) {
     }
 
-    /** RN03: emAtencao = itens BAIXO (perto do mínimo, mas ainda não são alerta). */
+    /** RN03: criticos = CRÍTICO; emAtencao = BAIXO (acima do mínimo, até 1,5 × mínimo); total = criticos + emAtencao. */
     public record ResumoAlertas(long criticos, long emAtencao, long total) {
     }
 

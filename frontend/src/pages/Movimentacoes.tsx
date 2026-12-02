@@ -1,12 +1,20 @@
-import { useState, useEffect } from 'react';
-import { useApp } from '../context/AppContext';
-import { agoraLocal } from '../api/client';
+import { formatarDataHora, validarData, agoraLocal } from '../utils/datas';
+import { useState, useEffect, useCallback } from 'react';
+import { useApp, paraMov } from '../context/AppContext';
+import { useConsulta } from '../hooks/useConsulta';
+import { api } from '../api/client';
 import { Btn, Select, TipoBadge, SearchBar, Modal, Pagination, EmptyState, PageContainer } from '../components/ui';
+import type { Pagina } from '../types';
 
 const PAGE_SIZE = 8;
 
+/** RN06 — GET /api/movimentacoes/limites. */
+interface Limites { dataMinima: string; dataMaxima: string; fuso: string }
+
 export function Movimentacoes() {
   const { data, nav, navigate, addMovimentacao, showToast, mostrarErro, usuario, pode } = useApp();
+  const [limites, setLimites] = useState<Limites | null>(null);
+  const [erroLimites, setErroLimites] = useState(false);
   const [salvando, setSalvando] = useState(false);
   const [search, setSearch] = useState('');
   const [filterTipo, setFilterTipo] = useState('');
@@ -21,25 +29,32 @@ export function Movimentacoes() {
   const [obs, setObs] = useState('');
   const [errors, setErrors] = useState<Record<string, string>>({});
 
+  // A data mínima é definida no backend (app.movimentacoes.data-minima). Se a consulta falhar, o formulário
+  // continua utilizável: valida formato e futuro, e o backend rejeita datas anteriores ao mínimo.
+  const carregarLimites = useCallback(() => {
+    api.get<Limites>('/movimentacoes/limites')
+      .then(l => { setLimites(l); setErroLimites(false); })
+      .catch(() => setErroLimites(true));
+  }, []);
+
+  useEffect(() => {
+    if (showModal && !limites) carregarLimites();
+  }, [showModal, limites, carregarLimites]);
+
   useEffect(() => {
     if (nav.page === 'nova-movimentacao' && pode('movimentacao:registrar')) {
       setShowModal(true);
       setItemId(nav.selectedId ?? '');
       setDataMov(agoraLocal());
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [nav]);
 
-  const filtered = [...data.movimentacoes]
-    .sort((a, b) => new Date(b.data).getTime() - new Date(a.data).getTime())
-    .filter(m => {
-      const q = search.toLowerCase();
-      const item = data.itens.find(i => i.id === m.itemId);
-      const matchSearch = !q || m.itemNome.toLowerCase().includes(q) || m.itemCodigo.toLowerCase().includes(q);
-      const matchTipo = !filterTipo || m.tipo === filterTipo;
-      return matchSearch && matchTipo;
-    });
-
-  const paged = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+  // Lista paginada no servidor (sem carregar todo o histórico no navegador).
+  const { dados: pagina, carregando } = useConsulta<Pagina<unknown>>('/movimentacoes', {
+    busca: search.trim(), tipo: filterTipo, page: page - 1, size: PAGE_SIZE,
+  });
+  const paged = (pagina?.conteudo ?? []).map(paraMov);
 
   const selectedItem = data.itens.find(i => i.id === itemId);
   const qtdNum = Number(quantidade);
@@ -50,10 +65,12 @@ export function Movimentacoes() {
   const validate = () => {
     const e: Record<string, string> = {};
     if (!itemId) e.itemId = 'Selecione um item';
-    if (!quantidade || qtdNum <= 0) e.quantidade = 'Quantidade inválida';
+    if (!quantidade || !Number.isInteger(qtdNum) || qtdNum <= 0) e.quantidade = 'Quantidade inválida';
     if (tipo === 'Saída' && selectedItem && qtdNum > selectedItem.quantidade) {
       e.quantidade = `Saldo insuficiente. Disponível: ${selectedItem.quantidade}`;
     }
+    const erroData = validarData(data_mov, limites?.dataMinima ?? null);
+    if (erroData) e.dataHora = erroData;
     setErrors(e);
     return Object.keys(e).length === 0;
   };
@@ -80,17 +97,15 @@ export function Movimentacoes() {
     setShowModal(true);
   };
 
-  const getItemNome = (id: string) => data.itens.find(i => i.id === id)?.nome ?? '—';
-  const getItemCodigo = (id: string) => data.itens.find(i => i.id === id)?.codigo ?? '—';
-  const getUserNome = (id: string) => data.usuarios.find(u => u.id === id)?.nome ?? '—';
-  const formatDate = (s: string) => new Date(s).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+  const formatDate = formatarDataHora;
+  const filtrando = !!(search.trim() || filterTipo);
 
   return (
     <PageContainer>
       <div className="flex items-center justify-between mb-6">
         <div>
           <h1 className="text-xl font-semibold text-gray-900">Movimentações</h1>
-          <p className="text-sm text-gray-500 mt-0.5">{data.movimentacoes.length} movimentações registradas</p>
+          <p className="text-sm text-gray-500 mt-0.5">{pagina?.totalElementos ?? 0} {filtrando ? "movimentações encontradas" : "movimentações registradas"}</p>
         </div>
         <div className="flex gap-2">
           <Btn variant="secondary" onClick={() => navigate('historico', undefined, 'movimentacoes')}>Ver Histórico</Btn>
@@ -126,7 +141,9 @@ export function Movimentacoes() {
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-100">
-              {paged.length === 0 ? (
+              {carregando && paged.length === 0 ? (
+                <tr><td colSpan={6} className="py-10 text-center text-sm text-gray-400">Carregando…</td></tr>
+              ) : paged.length === 0 ? (
                 <tr><td colSpan={6}><EmptyState /></td></tr>
               ) : paged.map(m => (
                 <tr key={m.id} className="hover:bg-gray-50 transition-colors">
@@ -147,7 +164,7 @@ export function Movimentacoes() {
           </table>
         </div>
         <div className="px-4 py-3 border-t border-gray-100">
-          <Pagination page={page} total={filtered.length} pageSize={PAGE_SIZE} onPage={setPage} />
+          <Pagination page={page} total={pagina?.totalElementos ?? 0} pageSize={PAGE_SIZE} onPage={setPage} />
         </div>
       </div>
 
@@ -206,9 +223,19 @@ export function Movimentacoes() {
 
             <div>
               <label className="text-xs font-medium text-gray-700">Data e Hora *</label>
-              <input type="datetime-local" value={data_mov} max={agoraLocal()} onChange={e => setDataMov(e.target.value)}
-                className="mt-1 w-full px-3 py-2 text-sm border border-gray-300 rounded bg-white focus:outline-none focus:ring-2 focus:ring-orange-200" />
+              <input type="datetime-local" value={data_mov} min={limites?.dataMinima.slice(0, 16)} max={agoraLocal()}
+                onChange={e => { setDataMov(e.target.value); setErrors(er => ({ ...er, dataHora: '' })); }}
+                className={`mt-1 w-full px-3 py-2 text-sm border rounded bg-white focus:outline-none focus:ring-2 focus:ring-orange-200 ${errors.dataHora ? 'border-red-400' : 'border-gray-300'}`} />
               {errors.dataHora && <span className="text-xs text-red-500">{errors.dataHora}</span>}
+              {!errors.dataHora && limites && (
+                <span className="text-xs text-gray-400">Permitido de {formatDate(limites.dataMinima)} até agora (horário de Brasília).</span>
+              )}
+              {!errors.dataHora && erroLimites && (
+                <span className="text-xs text-amber-600">
+                  Não foi possível consultar a data mínima permitida; ela será conferida pelo servidor ao salvar.{' '}
+                  <button type="button" onClick={carregarLimites} className="underline">Tentar novamente</button>
+                </span>
+              )}
             </div>
 
             <div>

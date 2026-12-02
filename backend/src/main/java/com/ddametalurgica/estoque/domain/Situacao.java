@@ -11,10 +11,11 @@ import jakarta.persistence.criteria.Predicate;
  * tanto o cálculo em memória ({@link #calcular}) quanto o filtro no banco ({@link #predicado}).
  *
  * <ul>
- *   <li>CRÍTICO: quantidade &lt;= estoqueMinimo (é alerta — RF04)</li>
- *   <li>BAIXO: estoqueMinimo &lt; quantidade &lt;= estoqueMinimo × 1,5 (só atenção)</li>
- *   <li>NORMAL: quantidade &gt; estoqueMinimo × 1,5</li>
+ *   <li>CRÍTICO: quantidade &lt;= estoqueMinimo (alerta "Crítico" — RF04)</li>
+ *   <li>BAIXO: estoqueMinimo &lt; quantidade &lt;= estoqueMinimo × 1,5 (alerta "Em atenção")</li>
+ *   <li>NORMAL: quantidade &gt; estoqueMinimo × 1,5 (não é alerta)</li>
  * </ul>
+ * Alerta = CRÍTICO ou BAIXO, isto é, quantidade × 2 &lt;= mínimo × 3 ({@link #predicadoAlerta}).
  * A comparação com 1,5 é feita em inteiros (quantidade × 2 &lt;= mínimo × 3) para evitar arredondamento.
  */
 public enum Situacao implements EnumRotulado {
@@ -50,8 +51,15 @@ public enum Situacao implements EnumRotulado {
         };
     }
 
+    /** Filtro no banco equivalente a {@link #isAlerta()} (CRÍTICO ou BAIXO). */
+    public static Predicate predicadoAlerta(CriteriaBuilder cb, Expression<Integer> quantidade,
+                                            Expression<Integer> estoqueMinimo) {
+        return cb.le(cb.prod(quantidade, 2), cb.prod(estoqueMinimo, 3));
+    }
+
+    /** CRÍTICO e BAIXO ("Em atenção") aparecem nos Alertas; NORMAL não. */
     public boolean isAlerta() {
-        return this == CRITICO;
+        return this != NORMAL;
     }
 
     public int getGravidade() {
@@ -66,6 +74,10 @@ public enum Situacao implements EnumRotulado {
 
     @JsonCreator
     public static Situacao de(String valor) {
+        // "Em atenção" é o rótulo da tela de Alertas para o nível BAIXO.
+        if (valor != null && !valor.isBlank() && EnumRotulado.normalizar(valor).equals("EM_ATENCAO")) {
+            return BAIXO;
+        }
         return EnumRotulado.de(Situacao.class, valor);
     }
 }

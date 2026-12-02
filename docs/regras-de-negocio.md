@@ -28,13 +28,14 @@ Implemente a regra **em um único lugar** no backend (ex.: `SituacaoService` ou 
 
 | Situação | Condição | É alerta? |
 |---|---|---|
-| **CRÍTICO** | `quantidade <= estoqueMinimo` | **Sim** |
-| **BAIXO** | `estoqueMinimo < quantidade <= estoqueMinimo × 1,5` | Não (só atenção) |
+| **CRÍTICO** | `quantidade <= estoqueMinimo` | **Sim** — "Crítico" |
+| **BAIXO** | `estoqueMinimo < quantidade <= estoqueMinimo × 1,5` | **Sim** — "Em atenção" |
 | **NORMAL** | `quantidade > estoqueMinimo × 1,5` | Não |
 
-- **Alerta = CRÍTICO** (quantidade ≤ mínimo), conforme RF04.
-- O badge do menu, o botão de alertas no cabeçalho, os cards do dashboard, a tela de Alertas e os relatórios devem mostrar **os mesmos números**.
-- Na tela de Alertas, o card que no protótipo se chamava "Baixo" (sempre 0) passa a ser **"Em atenção"**: itens BAIXO, que estão perto do mínimo mas ainda não são alerta. A tabela principal da tela lista somente os alertas (CRÍTICO).
+- **Alerta = CRÍTICO + BAIXO** (`quantidade × 2 <= estoqueMinimo × 3`). Regra única em `Situacao.java` (memória e filtro no banco) e espelhada em `frontend/src/data/mock.ts`.
+- O badge do menu, o botão de alertas no cabeçalho, o card "Alertas Ativos" do dashboard, a tela de Alertas e a API (`/api/alertas`, `/api/alertas/resumo`) mostram **os mesmos números**, calculados por `COUNT` no banco (independem de paginação).
+- Na tela de Alertas, os itens BAIXO aparecem com a situação **"Em atenção"** (sem déficit, pois estão acima do mínimo). O filtro de situação tem sempre as opções *Todas*, *Crítico* e *Em atenção*.
+- O relatório **"Abaixo do Mínimo"** lista apenas os itens CRÍTICOS (no mínimo ou abaixo) e informa a quantidade "Em atenção" no resumo.
 - Se `estoqueMinimo = 0`, o item só fica CRÍTICO com quantidade 0.
 
 ## RN04 — Exclusões
@@ -58,14 +59,17 @@ Implemente a regra **em um único lugar** no backend (ex.: `SituacaoService` ou 
 
 ## RN06 — Datas e fuso horário
 
-- Fuso do sistema: **America/Sao_Paulo**. Configure no backend (`spring.jackson.time-zone`, `hibernate.jdbc.time_zone`) e formate no frontend com `pt-BR`.
-- O campo "Data e Hora" da nova movimentação começa com a **hora local atual**. No protótipo ele vinha 3h adiantado porque usava `toISOString()` (UTC).
-- Não permitir data de movimentação no futuro.
+- Fuso do sistema: **America/Sao_Paulo**. Configure no backend (`spring.jackson.time-zone`, `hibernate.jdbc.time_zone`). As datas são gravadas como `TIMESTAMP` sem fuso, já no horário de São Paulo, e trafegam sem offset (`2026-12-02T00:46:00`); o frontend as trata como texto (sem `new Date()`/`toISOString()`) e exibe em `dd/MM/yyyy HH:mm`.
+- O campo "Data e Hora" da nova movimentação começa com a **hora atual de São Paulo** (independe do fuso do navegador).
+- Intervalo permitido: de `app.movimentacoes.data-minima` (variável `MOVIMENTACAO_DATA_MINIMA`, padrão `2026-12-01T00:00:00`, início da operação) até o momento atual, com tolerância de 1 minuto para diferença de relógio. Exposto em `GET /api/movimentacoes/limites`. Data inválida/inexistente, anterior ao mínimo ou futura → HTTP 400 no campo `dataHora`, sem alterar o saldo.
 
 ## RN07 — Validações de cadastro
 
 - **Item:** código obrigatório e **único** (normalizar para maiúsculas), nome obrigatório, categoria obrigatória, tipo obrigatório (Material/Produto/Insumo), fornecedor obrigatório, estoque mínimo inteiro ≥ 0.
-- **Fornecedor:** nome obrigatório, CNPJ obrigatório, **único** e com formato válido (14 dígitos; armazenar só dígitos e exibir com máscara), e-mail com formato válido quando informado, UF com 2 letras.
+- **Fornecedor:** nome obrigatório; e-mail com formato válido quando informado; UF com 2 letras.
+  - **CNPJ** obrigatório e **único**: 14 posições (18 caracteres com máscara), numérico ou **alfanumérico** (IN RFB nº 2.229/2024: 12 primeiras posições A–Z/0–9, DV numérico; cada caractere vale ASCII − 48, pesos 2–9, módulo 11). Armazenado sem máscara, em maiúsculas. Registros antigos com CNPJ não alterado continuam editáveis.
+  - **Contato** (opcional): nome do responsável, até 100 caracteres, espaços extras removidos, precisa ter ao menos uma letra. Valor antigo não alterado é mantido.
+  - **Telefone** (opcional): fixo com 10 dígitos ou celular com 11 (com DDD válido), aceita máscara e prefixo +55; armazenado só com os dígitos nacionais. Telefone válido gera o link `https://wa.me/55DDDNUMERO` na lista de fornecedores.
 - **Usuário:** nome obrigatório, e-mail obrigatório, válido e **único**, perfil obrigatório.
 - Erros de validação retornam HTTP 400 com o mapa `campos` para o frontend mostrar embaixo de cada input (como o protótipo já faz).
 
@@ -75,7 +79,7 @@ Filtros e paginação são feitos **no servidor** (parâmetros `page`, `size`, `
 
 - **Estoque:** busca textual (código, nome, categoria, nome do fornecedor), categoria, fornecedor, situação.
 - **Movimentações / Histórico:** busca por item/código, tipo, período (data inicial e final), usuário.
-- **Alertas:** categoria, fornecedor.
+- **Alertas:** categoria, fornecedor e situação (Crítico / Em atenção).
 - **Relatórios:** cada relatório respeita seus filtros. No protótipo, o relatório "Abaixo do Mínimo" ignorava o filtro de categoria; isso deve ser corrigido.
 
 ## RN09 — Dashboard

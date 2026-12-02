@@ -44,9 +44,9 @@ scripts/        iniciar/parar o PostgreSQL local
 | Autenticação | `POST /api/auth/login` (público) · `GET /api/auth/me` |
 | Itens | `GET/POST /api/itens` · `GET/PUT/DELETE /api/itens/{id}` · `PATCH /api/itens/{id}/estoque-minimo` · `GET /api/itens/opcoes` · `GET /api/categorias` |
 | Fornecedores | `GET/POST /api/fornecedores` · `GET/PUT/DELETE /api/fornecedores/{id}` · `GET /api/fornecedores/opcoes` |
-| Movimentações | `GET/POST /api/movimentacoes` (histórico imutável: sem PUT/DELETE) |
+| Movimentações | `GET/POST /api/movimentacoes` (histórico imutável: sem PUT/DELETE) · `GET /api/movimentacoes/limites` · `GET /api/movimentacoes/totais` |
 | Usuários | `GET/POST /api/usuarios` · `PUT/DELETE /api/usuarios/{id}` · `PATCH /api/usuarios/{id}/status` · `GET /api/usuarios/opcoes` |
-| Painel | `GET /api/dashboard` · `GET /api/alertas` · `GET /api/relatorios/{estoque,abaixo-minimo,movimentacoes}` |
+| Painel | `GET /api/dashboard` · `GET /api/alertas` · `GET /api/alertas/resumo` · `GET /api/relatorios/{estoque,abaixo-minimo,movimentacoes}` |
 
 ## Pré-requisitos
 
@@ -78,8 +78,9 @@ scripts/        iniciar/parar o PostgreSQL local
 ## Testes
 
 ```bash
-cd backend && ./mvnw test        # 42 testes (unitários + integração)
-cd frontend && npm run build
+cd backend && ./mvnw test        # 89 testes (unitários + integração)
+cd frontend && npm test          # 24 testes (node --test; requer Node 22.18+)
+cd frontend && npm run typecheck && npm run build
 ```
 
 O roteiro completo de testes ([`docs/roteiro-de-testes.md`](docs/roteiro-de-testes.md)) foi executado: os 27 itens passaram. As capturas de tela estão em [`docs/evidencias/`](docs/evidencias/).
@@ -114,8 +115,9 @@ O roteiro completo de testes ([`docs/roteiro-de-testes.md`](docs/roteiro-de-test
 
 - O saldo do item só muda por movimentação. O saldo inicial do cadastro vira uma ENTRADA "Saldo inicial".
 - Movimentação transacional com lock pessimista. Uma saída maior que o saldo é recusada com **422** (`Saldo insuficiente. Disponível: X`).
-- Situação: **Crítico** (≤ mínimo, é alerta) · **Baixo** (≤ 1,5 × mínimo) · **Normal**.
+- Situação: **Crítico** (≤ mínimo) · **Baixo** (≤ 1,5 × mínimo, exibido como "Em atenção" nos Alertas) · **Normal**. Alertas = Crítico + Em atenção, contados no banco.
 - Fornecedor com itens não pode ser excluído (**409**). Item ou usuário com histórico é inativado em vez de excluído.
-- Datas no fuso America/Sao_Paulo. A movimentação não pode ter data futura.
+- Datas no fuso America/Sao_Paulo. A data da movimentação deve estar entre `MOVIMENTACAO_DATA_MINIMA` (padrão 01/12/2026 00:00) e o momento atual.
+- Fornecedor: CNPJ numérico ou alfanumérico com dígitos verificadores, telefone fixo/celular com DDD e link de WhatsApp.
 
 Detalhes em [`docs/`](docs/). O modelo relacional está em [`docs/modelo-relacional.svg`](docs/modelo-relacional.svg).

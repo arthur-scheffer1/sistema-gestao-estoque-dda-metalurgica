@@ -12,7 +12,7 @@ public final class FornecedorDtos {
 
     public record FornecedorRequest(
             @NotBlank(message = "Nome obrigatório") @Size(max = 150, message = "Máximo de 150 caracteres") String nome,
-            @NotBlank(message = "CNPJ obrigatório") @Size(max = 20, message = "CNPJ inválido") String cnpj,
+            @NotBlank(message = "CNPJ obrigatório") @Size(max = 18, message = "CNPJ deve ter no máximo 18 caracteres (14 posições com máscara).") String cnpj,
             @Size(max = 100, message = "Máximo de 100 caracteres") String contato,
             @Email(message = "E-mail inválido") @Size(max = 150, message = "Máximo de 150 caracteres") String email,
             @Size(max = 20, message = "Máximo de 20 caracteres") String telefone,

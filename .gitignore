@@ -23,4 +23,5 @@ dist/
 Thumbs.db
 
 # Artefatos locais
+.npm-cache/
 dda-estoque-kit/

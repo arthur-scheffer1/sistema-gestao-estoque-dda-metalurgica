@@ -24,10 +24,10 @@ class SituacaoTest {
     }
 
     @Test
-    @DisplayName("quantidade = 1,5 × mínimo → BAIXO (não é alerta)")
+    @DisplayName("quantidade = 1,5 × mínimo → BAIXO (alerta em atenção)")
     void igualAUmEMeioMinimoEBaixo() {
         assertThat(Situacao.calcular(30, 20)).isEqualTo(Situacao.BAIXO);
-        assertThat(Situacao.calcular(30, 20).isAlerta()).isFalse();
+        assertThat(Situacao.calcular(30, 20).isAlerta()).isTrue();
     }
 
     @Test
@@ -40,6 +40,21 @@ class SituacaoTest {
     @DisplayName("acima de 1,5 × mínimo → NORMAL")
     void acimaDeUmEMeioMinimoENormal() {
         assertThat(Situacao.calcular(31, 20)).isEqualTo(Situacao.NORMAL);
+        assertThat(Situacao.calcular(31, 20).isAlerta()).isFalse();
+    }
+
+    @Test
+    @DisplayName("estoque zerado com mínimo positivo → CRÍTICO")
+    void zerado() {
+        assertThat(Situacao.calcular(0, 5)).isEqualTo(Situacao.CRITICO);
+    }
+
+    @Test
+    @DisplayName("\"Em atenção\" (rótulo da tela de Alertas) é aceito como BAIXO")
+    void rotuloEmAtencao() {
+        assertThat(Situacao.de("Em atenção")).isEqualTo(Situacao.BAIXO);
+        assertThat(Situacao.de("EM_ATENCAO")).isEqualTo(Situacao.BAIXO);
+        assertThat(Situacao.de("Baixo")).isEqualTo(Situacao.BAIXO);
     }
 
     @ParameterizedTest(name = "mínimo ímpar 15: quantidade {0} → {1}")

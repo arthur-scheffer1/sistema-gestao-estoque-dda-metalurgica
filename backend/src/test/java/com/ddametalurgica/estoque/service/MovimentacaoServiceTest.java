@@ -36,7 +36,8 @@ import static org.mockito.Mockito.when;
 class MovimentacaoServiceTest {
 
     private static final ZoneId FUSO = ZoneId.of("America/Sao_Paulo");
-    private static final LocalDateTime AGORA = LocalDateTime.of(2026, 11, 27, 16, 0);
+    private static final LocalDateTime AGORA = LocalDateTime.of(2026, 12, 2, 16, 0);
+    private static final String DATA_MINIMA = "2026-12-01T00:00:00";
 
     @Mock ItemRepository itemRepository;
     @Mock MovimentacaoRepository movimentacaoRepository;
@@ -49,7 +50,7 @@ class MovimentacaoServiceTest {
     @BeforeEach
     void setUp() {
         Clock clock = Clock.fixed(AGORA.atZone(FUSO).toInstant(), FUSO);
-        service = new MovimentacaoService(itemRepository, movimentacaoRepository, authService, clock);
+        service = new MovimentacaoService(itemRepository, movimentacaoRepository, authService, clock, DATA_MINIMA);
 
         Fornecedor fornecedor = new Fornecedor();
         fornecedor.setId(1L);
@@ -161,5 +162,74 @@ class MovimentacaoServiceTest {
         MovimentacaoResponse r = service.registrar(new MovimentacaoRequest(10L, TipoMovimentacao.ENTRADA, 1, null, null));
 
         assertThat(r.dataHora()).isEqualTo(AGORA);
+    }
+
+    // ─── RN06: intervalo de datas ────────────────────────────────
+
+    private MovimentacaoRequest reqEm(LocalDateTime data) {
+        return new MovimentacaoRequest(10L, TipoMovimentacao.SAIDA, 10, data, null);
+    }
+
+    private void assertRejeitada(LocalDateTime data, String trechoMensagem) {
+        assertThatThrownBy(() -> service.registrar(reqEm(data)))
+                .isInstanceOf(ApiException.class)
+                .hasMessageContaining(trechoMensagem)
+                .satisfies(e -> {
+                    assertThat(((ApiException) e).getStatus()).isEqualTo(HttpStatus.BAD_REQUEST);
+                    assertThat(((ApiException) e).getCampos()).containsKey("dataHora");
+                });
+        // Movimentação recusada não altera o saldo nem grava histórico.
+        assertThat(item.getQuantidade()).isEqualTo(100);
+        verify(movimentacaoRepository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("data atual, retroativa válida e exatamente no limite mínimo são aceitas")
+    void datasValidas() {
+        assertThat(service.registrar(reqEm(AGORA)).dataHora()).isEqualTo(AGORA);
+        assertThat(service.registrar(reqEm(LocalDateTime.of(2026, 12, 1, 9, 30))).dataHora())
+                .isEqualTo(LocalDateTime.of(2026, 12, 1, 9, 30));
+        assertThat(service.registrar(reqEm(LocalDateTime.of(2026, 12, 1, 0, 0))).dataHora())
+                .isEqualTo(LocalDateTime.of(2026, 12, 1, 0, 0));
+        assertThat(item.getQuantidade()).isEqualTo(70);
+    }
+
+    @Test
+    @DisplayName("1 segundo antes do limite mínimo → 400 e saldo preservado")
+    void anteriorAoLimite() {
+        assertRejeitada(LocalDateTime.of(2026, 11, 30, 23, 59, 59), "não pode ser anterior a 01/12/2026 00:00");
+    }
+
+    @Test
+    @DisplayName("anos 0001 e 0002 → 400 e saldo preservado")
+    void anosInvalidos() {
+        assertRejeitada(LocalDateTime.of(1, 1, 1, 10, 0), "não pode ser anterior");
+        assertRejeitada(LocalDateTime.of(2, 12, 2, 0, 46), "não pode ser anterior");
+    }
+
+    @Test
+    @DisplayName("data futura além da tolerância de 1 minuto → 400; dentro da tolerância é aceita")
+    void futuroComTolerancia() {
+        assertRejeitada(AGORA.plusMinutes(2), "não pode estar no futuro");
+        assertRejeitada(LocalDateTime.of(2027, 1, 1, 0, 0), "não pode estar no futuro");
+        assertThat(service.registrar(reqEm(AGORA.plusSeconds(30))).saldoDepois()).isEqualTo(90);
+    }
+
+    @Test
+    @DisplayName("limites expõem a data mínima configurada, o agora do servidor e o fuso de São Paulo")
+    void limites() {
+        var l = service.limites();
+        assertThat(l.dataMinima()).isEqualTo(LocalDateTime.of(2026, 12, 1, 0, 0));
+        assertThat(l.dataMaxima()).isEqualTo(AGORA);
+        assertThat(l.fuso()).isEqualTo("America/Sao_Paulo");
+    }
+
+    @Test
+    @DisplayName("data mínima aceita AAAA-MM-DD ou data/hora; valor inválido impede a subida")
+    void configuracaoDataMinima() {
+        assertThat(MovimentacaoService.lerDataMinima("2026-12-01")).isEqualTo(LocalDateTime.of(2026, 12, 1, 0, 0));
+        assertThat(MovimentacaoService.lerDataMinima(" 2026-12-01T08:00 ")).isEqualTo(LocalDateTime.of(2026, 12, 1, 8, 0));
+        assertThatThrownBy(() -> MovimentacaoService.lerDataMinima("01/12/2026")).isInstanceOf(IllegalStateException.class);
+        assertThatThrownBy(() -> MovimentacaoService.lerDataMinima("")).isInstanceOf(IllegalStateException.class);
     }
 }

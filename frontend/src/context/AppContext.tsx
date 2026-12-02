@@ -1,6 +1,6 @@
 import { createContext, useContext, useState, useCallback, useEffect, useMemo, type ReactNode } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import type { AppState, Item, Fornecedor, Movimentacao, Usuario, Page } from '../types';
+import type { AppState, Item, Fornecedor, Movimentacao, Usuario, Page, Pagina, ResumoAlertas } from '../types';
 import { api, ApiError, token, definirAoExpirarSessao } from '../api/client';
 
 interface NavState {
@@ -36,6 +36,10 @@ export interface NovaMovimentacao {
 
 interface AppContextType {
   data: AppState;
+  /** Contadores de alertas do backend (menu lateral, cabeçalho). */
+  resumoAlertas: ResumoAlertas;
+  /** Incrementa a cada recarga após uma alteração: telas que consultam a API refazem a busca. */
+  versao: number;
   nav: NavState;
   toasts: Toast[];
   usuario: Usuario | null;
@@ -85,7 +89,7 @@ const paraItem = (i: any): Item => ({
   tipo: i.tipo, fornecedorId: String(i.fornecedorId), quantidade: i.quantidade, estoqueMinimo: i.estoqueMinimo,
 });
 const paraFornecedor = (f: any): Fornecedor => ({ ...f, id: String(f.id) });
-const paraMov = (m: any): Movimentacao => ({
+export const paraMov = (m: any): Movimentacao => ({
   id: String(m.id), itemId: String(m.itemId), tipo: m.tipo, quantidade: m.quantidade, data: m.dataHora,
   usuarioId: String(m.usuarioId), saldoAntes: m.saldoAntes, saldoDepois: m.saldoDepois,
   observacao: m.observacao ?? undefined, itemNome: m.itemNome, itemCodigo: m.itemCodigo, usuarioNome: m.usuarioNome,
@@ -99,13 +103,32 @@ const itemBody = (i: NovoItem) => ({
   quantidadeInicial: i.quantidade,
 });
 
-const VAZIO: AppState = { itens: [], fornecedores: [], movimentacoes: [], usuarios: [] };
-const LIMITE = 100;
+const VAZIO: AppState = { itens: [], fornecedores: [], usuarios: [] };
+const RESUMO_VAZIO: ResumoAlertas = { criticos: 0, emAtencao: 0, total: 0 };
+/** Tamanho máximo de página aceito pela API (spring.data.web.pageable.max-page-size). */
+const TAMANHO_PAGINA = 100;
+
+/**
+ * Carrega um CATÁLOGO completo (itens ativos, fornecedores, usuários) respeitando a paginação da API:
+ * lê a 1ª página, usa os metadados (totalPaginas) e busca as demais em paralelo.
+ * Movimentações NÃO passam por aqui: crescem sem limite e são paginadas no servidor (Movimentações/Histórico).
+ * Os contadores (alertas, dashboard) também não dependem disto: vêm de COUNT no backend.
+ */
+async function carregarCatalogo(path: string, params: Record<string, string | number> = {}): Promise<unknown[]> {
+  const primeira = await api.get<Pagina<unknown>>(path, { ...params, size: TAMANHO_PAGINA, page: 0 });
+  const restantes = await Promise.all(
+    Array.from({ length: Math.max(0, primeira.totalPaginas - 1) }, (_, i) =>
+      api.get<Pagina<unknown>>(path, { ...params, size: TAMANHO_PAGINA, page: i + 1 })),
+  );
+  return [primeira, ...restantes].flatMap(p => p.conteudo);
+}
 
 export function AppProvider({ children }: { children: ReactNode }) {
   const location = useLocation();
   const routerNavigate = useNavigate();
   const [data, setData] = useState<AppState>(VAZIO);
+  const [resumoAlertas, setResumoAlertas] = useState<ResumoAlertas>(RESUMO_VAZIO);
+  const [versao, setVersao] = useState(0);
   const [usuario, setUsuario] = useState<Usuario | null>(null);
   const [verificandoSessao, setVerificandoSessao] = useState(true);
   const [toasts, setToasts] = useState<Toast[]>([]);
@@ -146,27 +169,29 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const recarregar = useCallback(async (u: Usuario | null = usuario) => {
     if (!u) return;
     const admin = u.perfil === 'Administrador';
-    const [itens, fornecedores, movs, usuarios] = await Promise.all([
-      api.get<{ conteudo: unknown[] }>('/itens', { size: LIMITE, sort: 'id' }),
-      api.get<{ conteudo: unknown[] }>('/fornecedores', { size: LIMITE, sort: 'id' }),
-      api.get<{ conteudo: unknown[] }>('/movimentacoes', { size: LIMITE }),
+    const [itens, fornecedores, usuarios, resumo] = await Promise.all([
+      carregarCatalogo('/itens', { sort: 'id' }),
+      carregarCatalogo('/fornecedores', { sort: 'id' }),
       admin
-        ? api.get<{ conteudo: unknown[] }>('/usuarios', { size: LIMITE, sort: 'id' }).then(r => r.conteudo)
+        ? carregarCatalogo('/usuarios', { sort: 'id' })
         : api.get<{ id: number; nome: string }[]>('/usuarios/opcoes')
             .then(r => r.map(o => ({ ...o, email: '', perfil: 'Operador', status: 'Ativo' }))),
+      api.get<ResumoAlertas>('/alertas/resumo'),
     ]);
     setData({
-      itens: itens.conteudo.map(paraItem),
-      fornecedores: fornecedores.conteudo.map(paraFornecedor),
-      movimentacoes: movs.conteudo.map(paraMov),
+      itens: itens.map(paraItem),
+      fornecedores: fornecedores.map(paraFornecedor),
       usuarios: (usuarios as unknown[]).map(paraUsuario),
     });
+    setResumoAlertas(resumo);
+    setVersao(v => v + 1);
   }, [usuario]);
 
   const logout = useCallback((mensagem?: string) => {
     token.limpar();
     setUsuario(null);
     setData(VAZIO);
+    setResumoAlertas(RESUMO_VAZIO);
     routerNavigate('/login', { replace: true });
     if (mensagem) showToast('error', mensagem);
   }, [routerNavigate, showToast]);
@@ -203,7 +228,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const comRecarga = useCallback(<T,>(p: Promise<T>) => p.then(async r => { await recarregar(); return r; }), [recarregar]);
 
   const value: AppContextType = {
-    data, nav, toasts, usuario, verificandoSessao, navigate, showToast, mostrarErro, pode, login, logout,
+    data, resumoAlertas, versao, nav, toasts, usuario, verificandoSessao, navigate, showToast, mostrarErro, pode, login, logout,
     addItem: i => comRecarga(api.post('/itens', itemBody(i))).then(() => undefined),
     updateItem: i => comRecarga(api.put(`/itens/${i.id}`, itemBody(i))).then(() => undefined),
     deleteItem: id => comRecarga(api.delete<{ mensagem: string }>(`/itens/${id}`)).then(r => r.mensagem),

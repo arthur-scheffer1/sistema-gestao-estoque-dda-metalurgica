@@ -57,6 +57,21 @@ export interface Usuario {
 export interface AppState {
   itens: Item[];
   fornecedores: Fornecedor[];
-  movimentacoes: Movimentacao[];
   usuarios: Usuario[];
+}
+
+/** RN03 — contadores de alertas calculados no backend (COUNT), independentes de paginação. */
+export interface ResumoAlertas {
+  criticos: number;
+  emAtencao: number;
+  total: number;
+}
+
+/** Formato padrão das listagens paginadas da API. */
+export interface Pagina<T> {
+  conteudo: T[];
+  pagina: number;
+  tamanho: number;
+  totalElementos: number;
+  totalPaginas: number;
 }

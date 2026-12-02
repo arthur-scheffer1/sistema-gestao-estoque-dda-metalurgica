@@ -71,6 +71,30 @@ public class ItemService {
         return itemRepository.findAll(filtro(null, categoria, fornecedorId, null), Sort.by("id"));
     }
 
+    /**
+     * RN03: itens ativos em alerta (Crítico ou Baixo/"Em atenção"), filtrados no banco e
+     * ordenados do mais grave para o menos grave. {@code situacao} restringe a uma das duas.
+     */
+    public List<Item> listarAlertas(Categoria categoria, Long fornecedorId, Situacao situacao) {
+        return itemRepository.findAll(filtroAlertas(categoria, fornecedorId, situacao), Sort.by("id")).stream()
+                .sorted(POR_GRAVIDADE).toList();
+    }
+
+    /** Contagem agregada (COUNT no banco), independente de paginação. */
+    public long contar(Categoria categoria, Long fornecedorId, Situacao situacao) {
+        return itemRepository.count(filtro(null, categoria, fornecedorId, situacao));
+    }
+
+    public long contarAlertas(Categoria categoria, Long fornecedorId) {
+        return itemRepository.count(filtroAlertas(categoria, fornecedorId, null));
+    }
+
+    static Specification<Item> filtroAlertas(Categoria categoria, Long fornecedorId, Situacao situacao) {
+        Specification<Item> base = filtro(null, categoria, fornecedorId, situacao);
+        return base.and((root, query, cb) ->
+                Situacao.predicadoAlerta(cb, root.get("quantidade"), root.get("estoqueMinimo")));
+    }
+
     public ItemResponse buscar(Long id) {
         return DtoMapper.item(itemRepository.findComFornecedorById(id)
                 .orElseThrow(() -> ApiException.naoEncontrado("Item não encontrado.")));

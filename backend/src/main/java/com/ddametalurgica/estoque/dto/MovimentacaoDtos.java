@@ -26,4 +26,12 @@ public final class MovimentacaoDtos {
                                        Long usuarioId, String usuarioNome, int saldoAntes, int saldoDepois,
                                        String observacao) {
     }
+
+    /** RN06: intervalo permitido para dataHora (horário de São Paulo, sem offset). */
+    public record LimitesResponse(LocalDateTime dataMinima, LocalDateTime dataMaxima, String fuso) {
+    }
+
+    /** Totais agregados no banco para os filtros do histórico (independem da paginação). */
+    public record TotaisResponse(long totalMovimentacoes, long quantidadeEntradas, long quantidadeSaidas) {
+    }
 }

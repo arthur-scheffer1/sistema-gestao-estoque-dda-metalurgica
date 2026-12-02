@@ -3,8 +3,10 @@ package com.ddametalurgica.estoque.controller;
 import com.ddametalurgica.estoque.config.Papeis;
 import com.ddametalurgica.estoque.domain.TipoMovimentacao;
 import com.ddametalurgica.estoque.dto.ComumDtos.PaginaResponse;
+import com.ddametalurgica.estoque.dto.MovimentacaoDtos.LimitesResponse;
 import com.ddametalurgica.estoque.dto.MovimentacaoDtos.MovimentacaoRequest;
 import com.ddametalurgica.estoque.dto.MovimentacaoDtos.MovimentacaoResponse;
+import com.ddametalurgica.estoque.dto.MovimentacaoDtos.TotaisResponse;
 import com.ddametalurgica.estoque.service.MovimentacaoService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -36,6 +38,26 @@ public class MovimentacaoController {
 
     public MovimentacaoController(MovimentacaoService movimentacaoService) {
         this.movimentacaoService = movimentacaoService;
+    }
+
+    @Operation(summary = "Intervalo permitido para a data da movimentação (data mínima configurada e momento atual)")
+    @GetMapping("/limites")
+    @PreAuthorize(Papeis.TODOS)
+    public LimitesResponse limites() {
+        return movimentacaoService.limites();
+    }
+
+    @Operation(summary = "Totais (quantidade de registros e soma de entradas/saídas) para os filtros do histórico")
+    @GetMapping("/totais")
+    @PreAuthorize(Papeis.TODOS)
+    public TotaisResponse totais(
+            @RequestParam(required = false) String busca,
+            @RequestParam(required = false) TipoMovimentacao tipo,
+            @RequestParam(required = false) Long itemId,
+            @RequestParam(required = false) Long usuarioId,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate dataInicio,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate dataFim) {
+        return movimentacaoService.totais(busca, tipo, itemId, usuarioId, dataInicio, dataFim);
     }
 
     @Operation(summary = "Histórico de movimentações com filtros (busca, tipo, item, usuário, período) e paginação")

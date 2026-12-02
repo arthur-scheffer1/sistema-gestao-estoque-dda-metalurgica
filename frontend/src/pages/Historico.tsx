@@ -1,9 +1,13 @@
+import { formatarDataHora } from '../utils/datas';
 import { useState } from 'react';
-import { useApp } from '../context/AppContext';
+import { useApp, paraMov } from '../context/AppContext';
+import { useConsulta } from '../hooks/useConsulta';
 import { TipoBadge, SearchBar, Pagination, EmptyState, PageContainer } from '../components/ui';
+import type { Pagina } from '../types';
 
 const PAGE_SIZE = 10;
 
+/** Histórico paginado no servidor: filtros, contagem e totais vêm da API (não há limite de 100 registros). */
 export function Historico() {
   const { data } = useApp();
   const [search, setSearch] = useState('');
@@ -12,25 +16,16 @@ export function Historico() {
   const [filterData, setFilterData] = useState('');
   const [page, setPage] = useState(1);
 
-  const filtered = [...data.movimentacoes]
-    .sort((a, b) => new Date(b.data).getTime() - new Date(a.data).getTime())
-    .filter(m => {
-      const q = search.toLowerCase();
-      const item = data.itens.find(i => i.id === m.itemId);
-      const matchSearch = !q || m.itemNome.toLowerCase().includes(q) || m.itemCodigo.toLowerCase().includes(q);
-      const matchTipo = !filterTipo || m.tipo === filterTipo;
-      const matchUser = !filterUser || m.usuarioId === filterUser;
-      const matchData = !filterData || m.data.startsWith(filterData);
-      return matchSearch && matchTipo && matchUser && matchData;
-    });
+  const filtros = { busca: search.trim(), tipo: filterTipo, usuarioId: filterUser, dataInicio: filterData, dataFim: filterData };
+  const { dados: pagina, carregando } = useConsulta<Pagina<unknown>>('/movimentacoes', { ...filtros, page: page - 1, size: PAGE_SIZE });
+  const { dados: totais } = useConsulta<{ totalMovimentacoes: number; quantidadeEntradas: number; quantidadeSaidas: number }>(
+    '/movimentacoes/totais', filtros);
 
-  const paged = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
-  const getItem = (id: string) => data.itens.find(i => i.id === id);
-  const getUserNome = (id: string) => data.usuarios.find(u => u.id === id)?.nome ?? '—';
-  const formatDate = (s: string) => new Date(s).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+  const paged = (pagina?.conteudo ?? []).map(paraMov);
+  const formatDate = formatarDataHora;
 
-  const entradaTotal = filtered.filter(m => m.tipo === 'Entrada').reduce((s, m) => s + m.quantidade, 0);
-  const saidaTotal = filtered.filter(m => m.tipo === 'Saída').reduce((s, m) => s + m.quantidade, 0);
+  const entradaTotal = totais?.quantidadeEntradas ?? 0;
+  const saidaTotal = totais?.quantidadeSaidas ?? 0;
 
   return (
     <PageContainer>
@@ -42,7 +37,7 @@ export function Historico() {
       {/* Summary */}
       <div className="grid grid-cols-3 gap-4 mb-5">
         <div className="bg-white border border-gray-200 rounded-lg p-4 text-center">
-          <p className="text-2xl font-bold text-gray-800">{filtered.length}</p>
+          <p className="text-2xl font-bold text-gray-800">{totais?.totalMovimentacoes ?? 0}</p>
           <p className="text-xs text-gray-400 mt-0.5">Movimentações (filtro)</p>
         </div>
         <div className="bg-green-50 border border-green-200 rounded-lg p-4 text-center">
@@ -91,10 +86,11 @@ export function Historico() {
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-100">
-              {paged.length === 0 ? (
+              {carregando && paged.length === 0 ? (
+                <tr><td colSpan={8} className="py-10 text-center text-sm text-gray-400">Carregando…</td></tr>
+              ) : paged.length === 0 ? (
                 <tr><td colSpan={8}><EmptyState /></td></tr>
               ) : paged.map(m => {
-                const item = getItem(m.itemId);
                 return (
                   <tr key={m.id} className="hover:bg-gray-50 transition-colors">
                     <td className="px-4 py-3 text-xs text-gray-500 font-mono whitespace-nowrap">{formatDate(m.data)}</td>
@@ -114,7 +110,7 @@ export function Historico() {
           </table>
         </div>
         <div className="px-4 py-3 border-t border-gray-100">
-          <Pagination page={page} total={filtered.length} pageSize={PAGE_SIZE} onPage={setPage} />
+          <Pagination page={page} total={pagina?.totalElementos ?? 0} pageSize={PAGE_SIZE} onPage={setPage} />
         </div>
       </div>
     </PageContainer>

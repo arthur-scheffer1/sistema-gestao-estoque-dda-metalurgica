@@ -47,6 +47,11 @@ public class ApiExceptionHandler {
     ResponseEntity<ErroResponse> corpoInvalido(HttpMessageNotReadableException ex) {
         if (ex.getCause() instanceof JsonMappingException jme && !jme.getPath().isEmpty()) {
             String campo = jme.getPath().get(jme.getPath().size() - 1).getFieldName();
+            if ("dataHora".equals(campo)) {
+                // Ex.: 2026-02-30T10:00 (data inexistente) ou formato fora do padrão AAAA-MM-DDTHH:mm[:ss].
+                String msg = "Informe uma data e hora válidas.";
+                return resposta(HttpStatus.BAD_REQUEST, msg, Map.of(campo, msg));
+            }
             if (campo != null) {
                 return resposta(HttpStatus.BAD_REQUEST, "Valor inválido.", Map.of(campo, "Valor inválido."));
             }

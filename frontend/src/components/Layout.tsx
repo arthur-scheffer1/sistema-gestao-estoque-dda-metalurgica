@@ -118,7 +118,7 @@ function getParentNav(page: Page): Page | null {
 }
 
 export function Layout({ children }: { children: React.ReactNode }) {
-  const { nav, navigate, data, usuario, logout, pode } = useApp()
+  const { nav, navigate, resumoAlertas, usuario, logout, pode } = useApp()
   const iniciais = (usuario?.nome ?? "")
     .split(" ")
     .map((n) => n[0])
@@ -129,9 +129,8 @@ export function Layout({ children }: { children: React.ReactNode }) {
     (item) => item.page !== "usuarios" || pode("usuario:gerenciar"),
   )
   const [sidebarOpen, setSidebarOpen] = useState(false)
-  const alertCount = data.itens.filter(
-    (i) => i.quantidade <= i.estoqueMinimo,
-  ).length
+  // RN03: Crítico + Em atenção, contados no backend (independe da paginação).
+  const alertCount = resumoAlertas.total
   const parent = getParentNav(nav.page)
   const activeBase = parent ?? nav.page
 
@@ -189,7 +188,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
                 />
                 <span>{item.label}</span>
                 {item.page === "alertas" && alertCount > 0 && (
-                  <span className="ml-auto flex items-center justify-center bg-accent text-white text-[10px] font-bold w-5 h-5 rounded-full">
+                  <span className="ml-auto flex items-center justify-center bg-accent text-white text-[10px] font-bold min-w-5 h-5 px-1 rounded-full">
                     {alertCount}
                   </span>
                 )}
@@ -253,6 +252,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
           <div className="ml-auto flex items-center gap-3">
             <div className="font-mono text-[10px] text-gray-500 hidden sm:block uppercase tracking-wide">
               {new Date().toLocaleDateString("pt-BR", {
+                timeZone: "America/Sao_Paulo",
                 weekday: "short",
                 day: "2-digit",
                 month: "short",

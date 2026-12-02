@@ -1,5 +1,5 @@
 // Cliente HTTP (fetch) com token JWT e tratamento padronizado de erros da API.
-const BASE_URL = import.meta.env.VITE_API_URL ?? 'http://localhost:8080/api';
+const BASE_URL = import.meta.env.VITE_API_URL ?? '/api';
 const TOKEN_KEY = 'dda.token';
 
 export class ApiError extends Error {
@@ -24,7 +24,7 @@ export const token = {
 type Params = Record<string, string | number | undefined | null>;
 
 async function request<T>(method: string, path: string, body?: unknown, params?: Params): Promise<T> {
-  const url = new URL(BASE_URL + path);
+  const url = new URL(BASE_URL + path, window.location.origin);
   Object.entries(params ?? {}).forEach(([k, v]) => {
     if (v !== undefined && v !== null && v !== '') url.searchParams.set(k, String(v));
   });
@@ -60,11 +60,7 @@ export const api = {
 };
 
 /** Data/hora local no formato do <input type="datetime-local"> (RN06: sem o desvio de 3h do UTC). */
-export function agoraLocal(): string {
-  const d = new Date();
-  const p = (n: number) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
-}
+export { agoraLocal } from '../utils/datas';
 
 /** Data local AAAA-MM-DD. */
 export function dataLocal(d: Date): string {

@@ -14,6 +14,7 @@ import com.ddametalurgica.estoque.dto.PainelDtos.DistribuicaoSituacao;
 import com.ddametalurgica.estoque.dto.PainelDtos.RelatorioResponse;
 import com.ddametalurgica.estoque.dto.PainelDtos.ResumoAlertas;
 import com.ddametalurgica.estoque.dto.PainelDtos.SerieDia;
+import com.ddametalurgica.estoque.exception.ApiException;
 import com.ddametalurgica.estoque.mapper.DtoMapper;
 import com.ddametalurgica.estoque.repository.ItemRepository;
 import com.ddametalurgica.estoque.repository.MovimentacaoRepository;
@@ -54,9 +55,12 @@ public class PainelService {
 
     // ─── Dashboard ───────────────────────────────────────────────
 
+    /** Indicadores por COUNT no banco: não dependem de paginação nem do que o navegador carregou. */
     public DashboardResponse dashboard() {
-        List<Item> itens = itemRepository.findByAtivoTrue();
-        List<Item> criticos = criticosOrdenados(itens);
+        long total = itemService.contar(null, null, null);
+        long disponiveis = itemRepository.count(ItemService.filtro(null, null, null, null)
+                .and((root, query, cb) -> cb.gt(root.get("quantidade"), 0)));
+        List<Item> alertas = itemService.listarAlertas(null, null, null);
 
         LocalDate hoje = LocalDate.now(clock);
         LocalDate inicio = hoje.minusDays(6);
@@ -72,32 +76,43 @@ public class PainelService {
 
         List<DistribuicaoSituacao> distribuicao = new ArrayList<>();
         for (Situacao s : Situacao.values()) {
-            long n = itens.stream().filter(i -> i.getSituacao() == s).count();
-            int pct = itens.isEmpty() ? 0 : (int) Math.round(n * 100.0 / itens.size());
+            long n = itemService.contar(null, null, s);
+            int pct = total == 0 ? 0 : (int) Math.round(n * 100.0 / total);
             distribuicao.add(new DistribuicaoSituacao(s, n, pct));
         }
 
         return new DashboardResponse(
-                itens.size(),
-                itens.stream().filter(i -> i.getQuantidade() > 0).count(),
-                criticos.size(),
+                total,
+                disponiveis,
+                alertas.size(),
                 ultimos7.stream().filter(m -> m.getTipo() == TipoMovimentacao.ENTRADA).count(),
                 ultimos7.stream().filter(m -> m.getTipo() == TipoMovimentacao.SAIDA).count(),
                 serie,
                 distribuicao,
-                criticos.stream().limit(5).map(DtoMapper::item).toList(),
+                alertas.stream().limit(5).map(DtoMapper::item).toList(),
                 movimentacaoRepository.findTop5ByOrderByDataHoraDescIdDesc().stream().map(DtoMapper::movimentacao).toList());
     }
 
     // ─── Alertas ─────────────────────────────────────────────────
 
-    public AlertasResponse alertas(Categoria categoria, Long fornecedorId) {
-        List<Item> itens = itemService.listarAtivos(categoria, fornecedorId);
-        List<Item> criticos = criticosOrdenados(itens);
-        long emAtencao = itens.stream().filter(i -> i.getSituacao() == Situacao.BAIXO).count();
+    /**
+     * RN03: alertas = Crítico + Em atenção (BAIXO). O resumo respeita categoria/fornecedor, mas não o filtro
+     * de situação, para que os cards continuem mostrando as duas contagens; a lista respeita os três filtros.
+     */
+    public AlertasResponse alertas(Categoria categoria, Long fornecedorId, Situacao situacao) {
+        if (situacao == Situacao.NORMAL) {
+            throw ApiException.campo("situacao", "Situação inválida para alertas. Use Crítico ou Em atenção.");
+        }
         return new AlertasResponse(
-                new ResumoAlertas(criticos.size(), emAtencao, criticos.size()),
-                criticos.stream().map(DtoMapper::item).toList());
+                resumoAlertas(categoria, fornecedorId),
+                itemService.listarAlertas(categoria, fornecedorId, situacao).stream().map(DtoMapper::item).toList());
+    }
+
+    /** Contadores do menu lateral e do cabeçalho (COUNT no banco). */
+    public ResumoAlertas resumoAlertas(Categoria categoria, Long fornecedorId) {
+        long criticos = itemService.contar(categoria, fornecedorId, Situacao.CRITICO);
+        long emAtencao = itemService.contar(categoria, fornecedorId, Situacao.BAIXO);
+        return new ResumoAlertas(criticos, emAtencao, criticos + emAtencao);
     }
 
     // ─── Relatórios ──────────────────────────────────────────────
@@ -111,15 +126,17 @@ public class PainelService {
                 itens.stream().map(DtoMapper::item).toList());
     }
 
-    /** RN08: respeita o filtro de categoria (no protótipo ele era ignorado). */
+    /**
+     * RN08: respeita o filtro de categoria. Lista apenas os itens no mínimo ou abaixo (Crítico), como o
+     * nome do relatório indica; os itens "Em atenção" aparecem só como contador.
+     */
     public RelatorioResponse<ItemResponse> relatorioAbaixoMinimo(Categoria categoria) {
-        List<Item> itens = itemService.listarAtivos(categoria, null);
-        List<Item> criticos = criticosOrdenados(itens);
+        List<Item> criticos = itemService.listarAlertas(categoria, null, Situacao.CRITICO);
         return new RelatorioResponse<>(
-                List.of(new ResumoItem("Total em Alerta", criticos.size()),
+                List.of(new ResumoItem("Abaixo do Mínimo", criticos.size()),
                         new ResumoItem("Déficit Total", criticos.stream()
-                                .mapToLong(i -> i.getEstoqueMinimo() - i.getQuantidade()).sum()),
-                        new ResumoItem("Em Atenção", itens.stream().filter(i -> i.getSituacao() == Situacao.BAIXO).count())),
+                                .mapToLong(i -> Math.max(0, i.getEstoqueMinimo() - i.getQuantidade())).sum()),
+                        new ResumoItem("Em Atenção", itemService.contar(categoria, null, Situacao.BAIXO))),
                 criticos.stream().map(DtoMapper::item).toList());
     }
 
@@ -137,10 +154,6 @@ public class PainelService {
                     new ResumoItem("Itens Distintos", movs.stream().map(m -> m.getItem().getId()).distinct().count()));
         }
         return new RelatorioResponse<>(resumo, movs.stream().map(DtoMapper::movimentacao).toList());
-    }
-
-    private static List<Item> criticosOrdenados(List<Item> itens) {
-        return itens.stream().filter(i -> i.getSituacao().isAlerta()).sorted(ItemService.POR_GRAVIDADE).toList();
     }
 
     private static int somar(List<Movimentacao> movs, LocalDate dia, TipoMovimentacao tipo) {

@@ -1,7 +1,8 @@
+import { formatarDataHora } from '../utils/datas';
 import { useApp } from '../context/AppContext';
+import { useConsulta } from '../hooks/useConsulta';
 import { SituacaoBadge, TipoBadge, PageContainer } from '../components/ui';
 import { getItemSituacao } from '../data/mock';
-import { dataLocal } from '../api/client';
 
 function KpiCard({ label, value, sub, color }: { label: string; value: string | number; sub?: string; color: string }) {
   return (
@@ -31,38 +32,33 @@ function MiniBarChart({ data }: { data: { label: string; entradas: number; saida
   );
 }
 
+/** Resposta de GET /api/dashboard (RN09): contagens feitas no banco, independentes de paginação. */
+interface DashboardApi {
+  totalItens: number;
+  itensDisponiveis: number;
+  alertas: number;
+  entradas7Dias: number;
+  saidas7Dias: number;
+  serie7Dias: { data: string; rotulo: string; entradas: number; saidas: number }[];
+  distribuicao: { situacao: 'Normal' | 'Baixo' | 'Crítico'; quantidade: number; percentual: number }[];
+  alertasMaisGraves: { id: number; codigo: string; nome: string; quantidade: number; estoqueMinimo: number }[];
+  movimentacoesRecentes: { id: number; tipo: 'Entrada' | 'Saída'; quantidade: number; dataHora: string; itemNome: string; usuarioNome: string }[];
+}
+
+const CORES = { Normal: 'bg-green-500', Baixo: 'bg-amber-400', Crítico: 'bg-red-500' };
+const ROTULOS = { Normal: 'Normal', Baixo: 'Baixo (em atenção)', Crítico: 'Crítico' };
+
 export function Dashboard() {
-  const { data, navigate } = useApp();
-  const { itens, movimentacoes, fornecedores } = data;
+  const { navigate } = useApp();
+  const { dados: d, erro } = useConsulta<DashboardApi>('/dashboard');
 
-  const alertas = itens.filter(i => i.quantidade <= i.estoqueMinimo)
-    .sort((a, b) => (a.estoqueMinimo ? a.quantidade / a.estoqueMinimo : 0) - (b.estoqueMinimo ? b.quantidade / b.estoqueMinimo : 0));
-  const criticos = itens.filter(i => getItemSituacao(i) === 'Crítico');
-  const entradas = movimentacoes.filter(m => m.tipo === 'Entrada');
-  const saidas = movimentacoes.filter(m => m.tipo === 'Saída');
-
-  const recentes = [...movimentacoes]
-    .sort((a, b) => new Date(b.data).getTime() - new Date(a.data).getTime())
-    .slice(0, 5);
-
-  // Build last 7 days chart data
-  const days: { label: string; entradas: number; saidas: number }[] = [];
-  for (let i = 6; i >= 0; i--) {
-    const d = new Date();
-    d.setDate(d.getDate() - i);
-    const label = d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
-    const dayStr = dataLocal(d);
-    days.push({
-      label,
-      entradas: movimentacoes.filter(m => m.tipo === 'Entrada' && m.data.startsWith(dayStr)).reduce((s, m) => s + m.quantidade, 0),
-      saidas: movimentacoes.filter(m => m.tipo === 'Saída' && m.data.startsWith(dayStr)).reduce((s, m) => s + m.quantidade, 0),
-    });
+  if (!d) {
+    return (
+      <PageContainer>
+        <p className="text-sm text-gray-400 text-center py-16">{erro ?? 'Carregando painel…'}</p>
+      </PageContainer>
+    );
   }
-
-  const getItemNome = (id: string) => itens.find(i => i.id === id)?.nome ?? '—';
-  const getItemCodigo = (id: string) => itens.find(i => i.id === id)?.codigo ?? '—';
-  const getUserNome = (id: string) => data.usuarios.find(u => u.id === id)?.nome ?? '—';
-  const formatDate = (s: string) => new Date(s).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
 
   return (
     <PageContainer>
@@ -73,17 +69,11 @@ export function Dashboard() {
 
       {/* KPI Cards */}
       <div className="grid grid-cols-2 lg:grid-cols-5 gap-4 mb-6">
-        <KpiCard label="Total de Itens" value={itens.length} sub="cadastrados" color="text-gray-900" />
-        <KpiCard label="Itens Disponíveis" value={itens.filter(i => i.quantidade > 0).length} sub="com saldo > 0" color="text-orange-700" />
-        <KpiCard label="Alertas Ativos" value={alertas.length} sub="abaixo do mínimo" color={alertas.length > 0 ? 'text-amber-600' : 'text-gray-900'} />
-        <KpiCard label="Entradas (7 dias)" value={entradas.filter(m => {
-          const d = new Date(m.data); const now = new Date();
-          return (now.getTime() - d.getTime()) < 7 * 86400000;
-        }).length} sub="movimentações" color="text-green-700" />
-        <KpiCard label="Saídas (7 dias)" value={saidas.filter(m => {
-          const d = new Date(m.data); const now = new Date();
-          return (now.getTime() - d.getTime()) < 7 * 86400000;
-        }).length} sub="movimentações" color="text-red-600" />
+        <KpiCard label="Total de Itens" value={d.totalItens} sub="cadastrados" color="text-gray-900" />
+        <KpiCard label="Itens Disponíveis" value={d.itensDisponiveis} sub="com saldo > 0" color="text-orange-700" />
+        <KpiCard label="Alertas Ativos" value={d.alertas} sub="críticos + em atenção" color={d.alertas > 0 ? 'text-amber-600' : 'text-gray-900'} />
+        <KpiCard label="Entradas (7 dias)" value={d.entradas7Dias} sub="movimentações" color="text-green-700" />
+        <KpiCard label="Saídas (7 dias)" value={d.saidas7Dias} sub="movimentações" color="text-red-600" />
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-6">
@@ -96,29 +86,24 @@ export function Dashboard() {
               <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-sm bg-red-400 inline-block" /> Saídas</span>
             </div>
           </div>
-          <MiniBarChart data={days} />
+          <MiniBarChart data={d.serie7Dias.map(s => ({ label: s.rotulo, entradas: s.entradas, saidas: s.saidas }))} />
         </div>
 
         {/* Stock summary */}
         <div className="bg-white rounded-lg border border-gray-200 p-5">
           <h2 className="text-sm font-semibold text-gray-700 mb-4">Distribuição de Situação</h2>
           <div className="space-y-3">
-            {(['Normal', 'Baixo', 'Crítico'] as const).map(s => {
-              const count = itens.filter(i => getItemSituacao(i) === s).length;
-              const pct = itens.length > 0 ? Math.round((count / itens.length) * 100) : 0;
-              const colors = { Normal: 'bg-green-500', Baixo: 'bg-amber-400', Crítico: 'bg-red-500' };
-              return (
-                <div key={s}>
-                  <div className="flex justify-between text-xs mb-1">
-                    <span className="text-gray-600">{s}</span>
-                    <span className="font-medium">{count} itens ({pct}%)</span>
-                  </div>
-                  <div className="h-2 bg-gray-100 rounded-full overflow-hidden">
-                    <div className={`h-full rounded-full ${colors[s]} transition-all`} style={{ width: `${pct}%` }} />
-                  </div>
+            {d.distribuicao.map(s => (
+              <div key={s.situacao}>
+                <div className="flex justify-between text-xs mb-1">
+                  <span className="text-gray-600">{ROTULOS[s.situacao]}</span>
+                  <span className="font-medium">{s.quantidade} itens ({s.percentual}%)</span>
                 </div>
-              );
-            })}
+                <div className="h-2 bg-gray-100 rounded-full overflow-hidden">
+                  <div className={`h-full rounded-full ${CORES[s.situacao]} transition-all`} style={{ width: `${s.percentual}%` }} />
+                </div>
+              </div>
+            ))}
           </div>
         </div>
       </div>
@@ -128,16 +113,16 @@ export function Dashboard() {
         <div className="bg-white rounded-lg border border-gray-200">
           <div className="flex items-center justify-between px-5 py-4 border-b border-gray-100">
             <h2 className="text-sm font-semibold text-gray-700">Alertas de Estoque Mínimo</h2>
-            {alertas.length > 0 && (
-              <button onClick={() => navigate('alertas')} className="text-xs text-accent hover:underline">Ver todos</button>
+            {d.alertas > 0 && (
+              <button onClick={() => navigate('alertas')} className="text-xs text-accent hover:underline">Ver todos ({d.alertas})</button>
             )}
           </div>
-          {alertas.length === 0 ? (
+          {d.alertasMaisGraves.length === 0 ? (
             <p className="text-sm text-gray-400 text-center py-8">Nenhum alerta no momento.</p>
           ) : (
             <div className="divide-y divide-gray-50">
-              {alertas.slice(0, 5).map(item => (
-                <div key={item.id} onClick={() => navigate('item-detail', item.id)} className="flex items-center justify-between px-5 py-3 hover:bg-gray-50 transition-colors cursor-pointer">
+              {d.alertasMaisGraves.map(item => (
+                <div key={item.id} onClick={() => navigate('item-detail', String(item.id))} className="flex items-center justify-between px-5 py-3 hover:bg-gray-50 transition-colors cursor-pointer">
                   <div>
                     <p className="text-sm font-medium text-gray-800">{item.nome}</p>
                     <p className="text-xs text-gray-400 font-mono">{item.codigo}</p>
@@ -161,12 +146,15 @@ export function Dashboard() {
             <button onClick={() => navigate('historico')} className="text-xs text-accent hover:underline">Ver histórico</button>
           </div>
           <div className="divide-y divide-gray-50">
-            {recentes.map(m => (
+            {d.movimentacoesRecentes.length === 0 && (
+              <p className="text-sm text-gray-400 text-center py-8">Nenhuma movimentação registrada.</p>
+            )}
+            {d.movimentacoesRecentes.map(m => (
               <div key={m.id} className="flex items-center gap-3 px-5 py-3">
                 <TipoBadge tipo={m.tipo} />
                 <div className="flex-1 min-w-0">
                   <p className="text-sm text-gray-800 truncate">{m.itemNome}</p>
-                  <p className="text-xs text-gray-400">{m.usuarioNome} · {formatDate(m.data)}</p>
+                  <p className="text-xs text-gray-400">{m.usuarioNome} · {formatarDataHora(m.dataHora)}</p>
                 </div>
                 <span className={`text-sm font-semibold font-mono ${m.tipo === 'Entrada' ? 'text-green-600' : 'text-red-600'}`}>
                   {m.tipo === 'Entrada' ? '+' : '-'}{m.quantidade}

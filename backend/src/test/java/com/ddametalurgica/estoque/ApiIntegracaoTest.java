@@ -306,9 +306,14 @@ class ApiIntegracaoTest {
         JsonNode rel = json.readTree(mvc.perform(get("/api/relatorios/abaixo-minimo").header("Authorization", "Bearer " + token))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
 
-        // Seed: Chapa 1020 (8/15), Tubo Aço (6/10), Eletrodo 4,0 (4/15), Disco Corte (2/20), Parafuso M12 (80/100)
-        assertThat(dash.get("alertas").asLong()).isEqualTo(5);
-        assertThat(alertas.get("resumo").get("total").asLong()).isEqualTo(5);
+        // Seed — Crítico: Chapa 1020 (8/15), Tubo Aço (6/10), Eletrodo 4,0 (4/15), Disco Corte (2/20),
+        // Parafuso M12 (80/100). Em atenção (BAIXO): Eletrodo 3,25 (30/20 = exatamente 1,5 × mínimo).
+        assertThat(dash.get("alertas").asLong()).isEqualTo(6);
+        assertThat(alertas.get("resumo").get("criticos").asLong()).isEqualTo(5);
+        assertThat(alertas.get("resumo").get("emAtencao").asLong()).isEqualTo(1);
+        assertThat(alertas.get("resumo").get("total").asLong()).isEqualTo(6);
+        assertThat(alertas.get("itens").size()).isEqualTo(6);
+        // O relatório "Abaixo do Mínimo" lista só os críticos e informa os "Em atenção" no resumo.
         assertThat(rel.get("linhas").size()).isEqualTo(5);
         // Movimentações do seed foram deslocadas para a última semana (gráfico não fica vazio)
         assertThat(dash.get("entradas7Dias").asLong() + dash.get("saidas7Dias").asLong()).isGreaterThan(0);

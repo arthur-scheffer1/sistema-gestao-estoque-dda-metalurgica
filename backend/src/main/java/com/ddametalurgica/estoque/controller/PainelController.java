@@ -2,12 +2,14 @@ package com.ddametalurgica.estoque.controller;
 
 import com.ddametalurgica.estoque.config.Papeis;
 import com.ddametalurgica.estoque.domain.Categoria;
+import com.ddametalurgica.estoque.domain.Situacao;
 import com.ddametalurgica.estoque.domain.TipoMovimentacao;
 import com.ddametalurgica.estoque.dto.ItemDtos.ItemResponse;
 import com.ddametalurgica.estoque.dto.MovimentacaoDtos.MovimentacaoResponse;
 import com.ddametalurgica.estoque.dto.PainelDtos.AlertasResponse;
 import com.ddametalurgica.estoque.dto.PainelDtos.DashboardResponse;
 import com.ddametalurgica.estoque.dto.PainelDtos.RelatorioResponse;
+import com.ddametalurgica.estoque.dto.PainelDtos.ResumoAlertas;
 import com.ddametalurgica.estoque.service.PainelService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -37,12 +39,20 @@ public class PainelController {
         return painelService.dashboard();
     }
 
-    @Operation(summary = "Itens em alerta (quantidade ≤ mínimo) e resumo")
+    @Operation(summary = "Itens em alerta (Crítico e Em atenção) e resumo; filtros por categoria, fornecedor e situação")
     @GetMapping("/api/alertas")
     @PreAuthorize(Papeis.TODOS)
     public AlertasResponse alertas(@RequestParam(required = false) Categoria categoria,
-                                   @RequestParam(required = false) Long fornecedorId) {
-        return painelService.alertas(categoria, fornecedorId);
+                                   @RequestParam(required = false) Long fornecedorId,
+                                   @RequestParam(required = false) Situacao situacao) {
+        return painelService.alertas(categoria, fornecedorId, situacao);
+    }
+
+    @Operation(summary = "Contadores de alertas (COUNT no banco) para o menu lateral e o cabeçalho")
+    @GetMapping("/api/alertas/resumo")
+    @PreAuthorize(Papeis.TODOS)
+    public ResumoAlertas resumoAlertas() {
+        return painelService.resumoAlertas(null, null);
     }
 
     @Operation(summary = "Relatório de estoque atual")

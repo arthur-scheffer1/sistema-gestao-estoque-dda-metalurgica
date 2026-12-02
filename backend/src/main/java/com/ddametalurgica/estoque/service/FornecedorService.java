@@ -47,7 +47,7 @@ public class FornecedorService {
 
     @Transactional
     public FornecedorResponse criar(FornecedorRequest req) {
-        String cnpj = normalizarCnpj(req.cnpj());
+        String cnpj = DadosFornecedor.cnpj(req.cnpj());
         if (fornecedorRepository.existsByCnpj(cnpj)) {
             throw ApiException.campo("cnpj", "CNPJ já cadastrado.");
         }
@@ -59,7 +59,8 @@ public class FornecedorService {
     @Transactional
     public FornecedorResponse atualizar(Long id, FornecedorRequest req) {
         Fornecedor f = encontrar(id);
-        String cnpj = normalizarCnpj(req.cnpj());
+        // Registros antigos: CNPJ não alterado é mantido mesmo sem DV válido.
+        String cnpj = DadosFornecedor.cnpjEdicao(req.cnpj(), f.getCnpj());
         if (fornecedorRepository.existsByCnpjAndIdNot(cnpj, id)) {
             throw ApiException.campo("cnpj", "CNPJ já cadastrado.");
         }
@@ -92,20 +93,11 @@ public class FornecedorService {
     private static void preencher(Fornecedor f, FornecedorRequest req, String cnpj) {
         f.setNome(req.nome().trim());
         f.setCnpj(cnpj);
-        f.setContato(opcional(req.contato()));
+        f.setContato(DadosFornecedor.contato(req.contato(), f.getContato()));
         f.setEmail(opcional(req.email()) == null ? null : req.email().trim().toLowerCase(Locale.ROOT));
-        f.setTelefone(opcional(req.telefone()));
+        f.setTelefone(DadosFornecedor.telefone(req.telefone(), f.getTelefone()));
         f.setCidade(opcional(req.cidade()));
         f.setUf(opcional(req.uf()) == null ? null : req.uf().trim().toUpperCase(Locale.ROOT));
-    }
-
-    /** RN07: CNPJ armazenado só com dígitos (14). */
-    static String normalizarCnpj(String cnpj) {
-        String digitos = cnpj == null ? "" : cnpj.replaceAll("\\D", "");
-        if (digitos.length() != 14) {
-            throw ApiException.campo("cnpj", "CNPJ deve ter 14 dígitos.");
-        }
-        return digitos;
     }
 
     private static String opcional(String s) {

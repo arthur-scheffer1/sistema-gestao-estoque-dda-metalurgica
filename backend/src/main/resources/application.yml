@@ -43,6 +43,10 @@ app:
     expiracao-minutos: ${JWT_EXPIRACAO_MINUTOS:480}
   cors:
     origens: http://localhost:5173
+  movimentacoes:
+    # RN06: data/hora mínima aceita em novas movimentações (início da operação; horário de São Paulo).
+    # Pode ser sobrescrita pela variável MOVIMENTACAO_DATA_MINIMA (ex.: 2026-12-01T00:00:00).
+    data-minima: ${MOVIMENTACAO_DATA_MINIMA:2026-12-01T00:00:00}
   seed:
     admin-senha: ${ADMIN_SENHA_INICIAL:}
     senha-padrao: ${SEED_SENHA_PADRAO:}

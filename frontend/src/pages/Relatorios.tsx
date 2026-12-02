@@ -1,7 +1,10 @@
+import { formatarDataHora } from '../utils/datas';
+import { isAlerta } from '../data/mock';
 import { useState } from 'react';
-import { useApp } from '../context/AppContext';
+import { useApp, paraMov } from '../context/AppContext';
+import { useConsulta } from '../hooks/useConsulta';
 import { getItemSituacao } from '../data/mock';
-import { TipoBadge, SituacaoBadge, PageContainer } from '../components/ui';
+import { TipoBadge, SituacaoBadge, PageContainer, EmptyState } from '../components/ui';
 
 type ReportType = 'estoque' | 'entradas' | 'saidas' | 'movimentacoes' | 'minimo';
 
@@ -10,7 +13,7 @@ const reports: { id: ReportType; label: string; desc: string }[] = [
   { id: 'entradas', label: 'Entradas', desc: 'Histórico de entradas de materiais no período' },
   { id: 'saidas', label: 'Saídas', desc: 'Histórico de saídas de materiais no período' },
   { id: 'movimentacoes', label: 'Todas as Movimentações', desc: 'Relatório completo de entradas e saídas' },
-  { id: 'minimo', label: 'Abaixo do Mínimo', desc: 'Itens que precisam de reposição imediata' },
+  { id: 'minimo', label: 'Abaixo do Mínimo', desc: 'Itens no estoque mínimo ou abaixo (reposição imediata)' },
 ];
 
 export function Relatorios() {
@@ -20,23 +23,26 @@ export function Relatorios() {
   const [filterCat, setFilterCat] = useState('');
 
   const getFornNome = (id: string) => data.fornecedores.find(f => f.id === id)?.nome ?? '—';
-  const getItemNome = (id: string) => data.itens.find(i => i.id === id)?.nome ?? '—';
-  const getItemCodigo = (id: string) => data.itens.find(i => i.id === id)?.codigo ?? '—';
-  const getUserNome = (id: string) => data.usuarios.find(u => u.id === id)?.nome ?? '—';
-  const formatDate = (s: string) => new Date(s).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric' });
-  const formatDateTime = (s: string) => new Date(s).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+  const formatDateTime = formatarDataHora;
 
   const categorias = [...new Set(data.itens.map(i => i.categoria))];
 
-  // Filtered datasets
-  const movimentacoesFiltradas = data.movimentacoes
-    .filter(m => {
-      const matchData = !filterData || m.data.startsWith(filterData);
-      return matchData;
-    })
-    .sort((a, b) => new Date(b.data).getTime() - new Date(a.data).getTime());
+  // Relatórios de movimentação vêm da API (/api/relatorios/movimentacoes): filtro e totais no servidor,
+  // sem depender de quantas movimentações o navegador carregou.
+  const relatorioMov = selected === 'entradas' || selected === 'saidas' || selected === 'movimentacoes';
+  const { dados: relMov, carregando } = useConsulta<{ resumo: { rotulo: string; valor: number }[]; linhas: unknown[] }>(
+    relatorioMov ? '/relatorios/movimentacoes' : null,
+    {
+      tipo: selected === 'entradas' ? 'Entrada' : selected === 'saidas' ? 'Saída' : undefined,
+      dataInicio: filterData, dataFim: filterData,
+    },
+  );
+  const movimentacoesFiltradas = (relMov?.linhas ?? []).map(paraMov);
 
   const itensFiltrados = data.itens.filter(i => !filterCat || i.categoria === filterCat);
+  // "Abaixo do Mínimo" = Crítico (quantidade ≤ mínimo); os itens "Em atenção" aparecem só no contador.
+  const criticos = itensFiltrados.filter(i => getItemSituacao(i) === 'Crítico')
+    .sort((a, b) => (a.estoqueMinimo ? a.quantidade / a.estoqueMinimo : 0) - (b.estoqueMinimo ? b.quantidade / b.estoqueMinimo : 0));
 
   // Summary stats for current report
   const getSummary = () => {
@@ -45,36 +51,15 @@ export function Relatorios() {
       return [
         { label: 'Total de Itens', value: itensFiltrados.length },
         { label: 'Total em Estoque', value: total },
-        { label: 'Alertas', value: itensFiltrados.filter(i => i.quantidade <= i.estoqueMinimo).length },
+        { label: 'Alertas', value: itensFiltrados.filter(isAlerta).length },
       ];
     }
-    if (selected === 'entradas') {
-      const mov = movimentacoesFiltradas.filter(m => m.tipo === 'Entrada');
-      return [
-        { label: 'Entradas', value: mov.length },
-        { label: 'Quantidade Total', value: mov.reduce((s, m) => s + m.quantidade, 0) },
-        { label: 'Itens Distintos', value: new Set(mov.map(m => m.itemId)).size },
-      ];
+    if (relatorioMov) {
+      return (relMov?.resumo ?? []).map(r => ({ label: r.rotulo, value: r.valor }));
     }
-    if (selected === 'saidas') {
-      const mov = movimentacoesFiltradas.filter(m => m.tipo === 'Saída');
-      return [
-        { label: 'Saídas', value: mov.length },
-        { label: 'Quantidade Total', value: mov.reduce((s, m) => s + m.quantidade, 0) },
-        { label: 'Itens Distintos', value: new Set(mov.map(m => m.itemId)).size },
-      ];
-    }
-    if (selected === 'movimentacoes') {
-      return [
-        { label: 'Total', value: movimentacoesFiltradas.length },
-        { label: 'Entradas', value: movimentacoesFiltradas.filter(m => m.tipo === 'Entrada').length },
-        { label: 'Saídas', value: movimentacoesFiltradas.filter(m => m.tipo === 'Saída').length },
-      ];
-    }
-    const alertas = itensFiltrados.filter(i => i.quantidade <= i.estoqueMinimo);
     return [
-      { label: 'Total em Alerta', value: alertas.length },
-      { label: 'Déficit Total', value: alertas.reduce((s, i) => s + Math.max(0, i.estoqueMinimo - i.quantidade), 0) },
+      { label: 'Abaixo do Mínimo', value: criticos.length },
+      { label: 'Déficit Total', value: criticos.reduce((s, i) => s + Math.max(0, i.estoqueMinimo - i.quantidade), 0) },
       { label: 'Em Atenção', value: itensFiltrados.filter(i => getItemSituacao(i) === 'Baixo').length },
     ];
   };
@@ -110,7 +95,6 @@ export function Relatorios() {
     }
 
     if (selected === 'minimo') {
-      const alertas = itensFiltrados.filter(i => i.quantidade <= i.estoqueMinimo);
       return (
         <table className="w-full text-sm">
           <thead><tr className="bg-gray-50 border-b border-gray-200">
@@ -122,7 +106,9 @@ export function Relatorios() {
             <th className="text-center px-4 py-3 text-xs font-semibold text-gray-500 uppercase">Situação</th>
           </tr></thead>
           <tbody className="divide-y divide-gray-100">
-            {alertas.sort((a, b) => getItemSituacao(a) === 'Crítico' ? -1 : 1).map(i => (
+            {criticos.length === 0 ? (
+              <tr><td colSpan={6}><EmptyState message="Nenhum item no mínimo ou abaixo." /></td></tr>
+            ) : criticos.map(i => (
               <tr key={i.id} className="hover:bg-gray-50">
                 <td className="px-4 py-3 font-mono text-xs text-gray-500">{i.codigo}</td>
                 <td className="px-4 py-3 font-medium text-gray-800">{i.nome}</td>
@@ -137,11 +123,7 @@ export function Relatorios() {
       );
     }
 
-    const movs = selected === 'entradas'
-      ? movimentacoesFiltradas.filter(m => m.tipo === 'Entrada')
-      : selected === 'saidas'
-        ? movimentacoesFiltradas.filter(m => m.tipo === 'Saída')
-        : movimentacoesFiltradas;
+    const movs = movimentacoesFiltradas;
 
     return (
       <table className="w-full text-sm">
@@ -154,6 +136,9 @@ export function Relatorios() {
           <th className="text-left px-4 py-3 text-xs font-semibold text-gray-500 uppercase hidden md:table-cell">Responsável</th>
         </tr></thead>
         <tbody className="divide-y divide-gray-100">
+          {movs.length === 0 && (
+            <tr><td colSpan={6}><EmptyState message={carregando ? 'Carregando…' : 'Nenhuma movimentação encontrada.'} /></td></tr>
+          )}
           {movs.map(m => (
             <tr key={m.id} className="hover:bg-gray-50">
               <td className="px-4 py-3 text-xs text-gray-500 font-mono">{formatDateTime(m.data)}</td>

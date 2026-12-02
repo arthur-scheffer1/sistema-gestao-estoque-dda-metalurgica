@@ -1173,13 +1173,118 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErroResponse"
+  /api/alertas/resumo:
+    get:
+      tags:
+      - "Dashboard, Alertas e Relatórios"
+      summary: Contadores de alertas (COUNT no banco) para o menu lateral e o cabeçalho
+      operationId: resumoAlertas
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ResumoAlertas"
+        "401":
+          description: "Token ausente, inválido ou expirado"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErroResponse"
+  /api/movimentacoes/limites:
+    get:
+      tags:
+      - Movimentações
+      summary: Intervalo permitido para a data da movimentação (data mínima configurada e momento atual)
+      operationId: limites
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/LimitesResponse"
+        "401":
+          description: "Token ausente, inválido ou expirado"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErroResponse"
+  /api/movimentacoes/totais:
+    get:
+      tags:
+      - Movimentações
+      summary: "Totais (quantidade de registros e soma de entradas/saídas) para os filtros do histórico"
+      operationId: totais
+      parameters:
+      - name: busca
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: tipo
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - Entrada
+          - Saída
+      - name: itemId
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+      - name: usuarioId
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+      - name: dataInicio
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date
+      - name: dataFim
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/TotaisResponse"
+        "401":
+          description: "Token ausente, inválido ou expirado"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErroResponse"
   /api/alertas:
     get:
       tags:
       - "Dashboard, Alertas e Relatórios"
-      summary: Itens em alerta (quantidade ≤ mínimo) e resumo
+      summary: "Itens em alerta (Crítico e Em atenção) e resumo; filtros por categoria, fornecedor e situação"
+      description: "Alerta = Crítico (quantidade ≤ mínimo) ou Baixo/Em atenção (até 1,5 × mínimo). O resumo respeita categoria e fornecedor, mas não o filtro de situação."
       operationId: alertas
       parameters:
+      - name: situacao
+        in: query
+        required: false
+        description: "Crítico ou Em atenção (também aceita Baixo, CRITICO, EM_ATENCAO). Normal → 400."
+        schema:
+          type: string
+          enum:
+          - Crítico
+          - Em atenção
       - name: categoria
         in: query
         required: false
@@ -1751,6 +1856,32 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/ItemResponse"
+    LimitesResponse:
+      type: object
+      properties:
+        dataMinima:
+          type: string
+          format: date-time
+          example: "2026-12-01T00:00:00"
+        dataMaxima:
+          type: string
+          format: date-time
+          description: Momento atual do servidor (America/Sao_Paulo)
+        fuso:
+          type: string
+          example: America/Sao_Paulo
+    TotaisResponse:
+      type: object
+      properties:
+        totalMovimentacoes:
+          type: integer
+          format: int64
+        quantidadeEntradas:
+          type: integer
+          format: int64
+        quantidadeSaidas:
+          type: integer
+          format: int64
     ResumoAlertas:
       type: object
       properties:
